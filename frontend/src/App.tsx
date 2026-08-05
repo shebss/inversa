@@ -4,10 +4,12 @@ import './App.css'
 import MapView from './components/MapView'
 import SpeciesList from './components/SpeciesList'
 import SearchBar from './components/SearchBar'
+import TimelinePicker from './components/TimelinePicker'
 import {
   ApiError,
   fetchRouteSpecies,
   queryRouteSpecies,
+  type DateWindow,
   type LatLng,
   type RouteSpeciesResponse,
   type Species,
@@ -18,6 +20,7 @@ function App() {
   const [start, setStart] = useState<LatLng | null>(null)
   const [end, setEnd] = useState<LatLng | null>(null)
   const [mode, setMode] = useState<TravelMode>('walking')
+  const [dateWindow, setDateWindow] = useState<DateWindow | null>(null)
 
   const [routeData, setRouteData] = useState<RouteSpeciesResponse | null>(null)
   const [queriedSpecies, setQueriedSpecies] = useState<Species[] | null>(null)
@@ -54,7 +57,7 @@ function App() {
     setQueriedSpecies(null)
     setActiveQuery(null)
 
-    fetchRouteSpecies(start, end, mode)
+    fetchRouteSpecies(start, end, mode, dateWindow)
       .then((data) => {
         if (!cancelled) setRouteData(data)
       })
@@ -72,14 +75,14 @@ function App() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [start, end, mode])
+  }, [start, end, mode, dateWindow])
 
   const handleSearch = (query: string) => {
     if (!start || !end) return
     setLoadingQuery(true)
     setError(null)
 
-    queryRouteSpecies(start, end, mode, query)
+    queryRouteSpecies(start, end, mode, query, dateWindow)
       .then((data) => {
         setQueriedSpecies(data.species)
         setActiveQuery(query)
@@ -127,6 +130,7 @@ function App() {
               Cycling
             </label>
           </div>
+          <TimelinePicker dateWindow={dateWindow} onChange={setDateWindow} />
           <MapView
             start={start}
             end={end}

@@ -50,6 +50,46 @@
   cursor: pointer;
 }
 
+.timeline-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 14px;
+}
+
+.timeline-picker button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline-picker button.timeline-now-active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+  cursor: default;
+}
+
+.timeline-label {
+  color: var(--text);
+}
+
+.timeline-picker input[type='month'] {
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font: inherit;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
 .map-view {
   flex: 1;
   min-height: 0;

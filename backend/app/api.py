@@ -87,19 +87,28 @@ async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> di
 
     sample_points = sample_route(route["coordinates"], req.sample_interval_m)
 
+    # eBird's endpoint always returns *today's* recent sightings regardless of
+    # what d1/d2 is passed - it has no way to answer a historical query. For
+    # any window that isn't the current one, including it would mislabel
+    # today's bird sightings as belonging to the past.
+    is_current_window = d2 == date.today().isoformat()
+
     async with httpx.AsyncClient(timeout=15) as client:
         tasks = []
         for point in sample_points:
             tasks.append(fetch_inaturalist(client, point, req.radius_km, d1, d2))
             tasks.append(fetch_gbif(client, point, req.radius_km, d1, d2))
-            tasks.append(fetch_ebird(client, point, req.radius_km))
+            if is_current_window:
+                tasks.append(fetch_ebird(client, point, req.radius_km))
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    sources_per_point = SOURCE_ORDER if is_current_window else SOURCE_ORDER[:2]
 
     observations: dict[str, list[dict]] = {source: [] for source in SOURCE_ORDER}
     errors = []
     for i, result in enumerate(results):
-        source = SOURCE_ORDER[i % len(SOURCE_ORDER)]
+        source = sources_per_point[i % len(sources_per_point)]
         if isinstance(result, Exception):
             errors.append({"source": source, "error": str(result)})
             continue

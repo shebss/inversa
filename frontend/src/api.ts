@@ -42,6 +42,11 @@ export interface QuerySpeciesResponse {
   cached: boolean
 }
 
+export interface DateWindow {
+  d1: string
+  d2: string
+}
+
 class ApiError extends Error {
   constructor(message: string) {
     super(message)
@@ -66,6 +71,7 @@ export function fetchRouteSpecies(
   start: LatLng,
   end: LatLng,
   mode: TravelMode,
+  dateWindow: DateWindow | null,
 ): Promise<RouteSpeciesResponse> {
   return postJson('/api/route-species', {
     start_lat: start.lat,
@@ -73,6 +79,7 @@ export function fetchRouteSpecies(
     end_lat: end.lat,
     end_lng: end.lng,
     mode,
+    ...(dateWindow ? { d1: dateWindow.d1, d2: dateWindow.d2 } : {}),
   })
 }
 
@@ -81,6 +88,7 @@ export function queryRouteSpecies(
   end: LatLng,
   mode: TravelMode,
   query: string,
+  dateWindow: DateWindow | null,
 ): Promise<QuerySpeciesResponse> {
   return postJson('/api/query-species', {
     start_lat: start.lat,
@@ -89,6 +97,7 @@ export function queryRouteSpecies(
     end_lng: end.lng,
     mode,
     query,
+    ...(dateWindow ? { d1: dateWindow.d1, d2: dateWindow.d2 } : {}),
   })
 }
 
