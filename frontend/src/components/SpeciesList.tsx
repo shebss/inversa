@@ -1,5 +1,5 @@
 import type { Species, SpeciesCategory } from '../api'
-import SpeciesCard from './SpeciesCard'
+import SpeciesGroup from './SpeciesGroup'
 
 interface Props {
   species: Species[]
@@ -34,18 +34,7 @@ export default function SpeciesList({ species, loading }: Props) {
           .filter((s) => s.category === key)
           .sort((a, b) => (a.photo_url ? 0 : 1) - (b.photo_url ? 0 : 1))
         if (group.length === 0) return null
-        return (
-          <section key={key} className="species-group">
-            <h2 className="species-group-heading">
-              {label} <span className="species-group-count">({group.length})</span>
-            </h2>
-            <ul className="species-list">
-              {group.map((s) => (
-                <SpeciesCard key={s.scientific_name} s={s} />
-              ))}
-            </ul>
-          </section>
-        )
+        return <SpeciesGroup key={key} label={label} species={group} />
       })}
     </div>
   )
