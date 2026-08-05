@@ -32,5 +32,9 @@ class Settings(BaseSettings):
     min_regular_years: int = 2
     previously_seen_limit: int = 10
 
+    # query-species is stricter since unrecognized queries fall through to the paid Claude call.
+    route_species_rate_limit: str = "20/minute"
+    query_species_rate_limit: str = "10/minute"
+
 
 settings = Settings()

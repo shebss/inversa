@@ -4,7 +4,7 @@ import json
 from datetime import date, timedelta
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.config import settings
@@ -12,6 +12,7 @@ from app.merge import merge_species
 from app.models import QuerySpeciesRequest, RouteSpeciesRequest
 from app.nl_query import normalize_query, rank_species_by_query
 from app.objective_query import apply as apply_objective, classify as classify_objective
+from app.rate_limit import limiter
 from app.routing import RouteError, get_route
 from app.sampling import sample_route
 from app.scoring import score_species
@@ -217,7 +218,8 @@ def _apply_true_last_seen(species: list[dict], now_species: list[dict]) -> list[
 
 
 @router.post("/api/route-species")
-async def route_species(req: RouteSpeciesRequest):
+@limiter.limit(settings.route_species_rate_limit)
+async def route_species(request: Request, req: RouteSpeciesRequest):
     d1, d2 = _resolve_date_window(req)
     route, sample_points = await _get_route_and_samples(req)
     current = await _fetch_species_for_window(req, route, sample_points, d1, d2)
@@ -253,7 +255,8 @@ async def route_species(req: RouteSpeciesRequest):
 
 
 @router.post("/api/query-species")
-async def query_species(req: QuerySpeciesRequest):
+@limiter.limit(settings.query_species_rate_limit)
+async def query_species(request: Request, req: QuerySpeciesRequest):
     d1, d2 = _resolve_date_window(req)
     route_data = await _fetch_route_species(req, d1, d2)
 
