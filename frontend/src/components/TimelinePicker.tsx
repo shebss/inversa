@@ -61,10 +61,16 @@ const TICKS = Array.from({ length: Math.floor(MAX_MONTHS_BACK / 12) + 1 }, (_, i
 )
 
 export default function TimelinePicker({ onChange }: Props) {
+  // monthsBack is the single source of truth for date math (0 = Now). The
+  // slider's raw value is the mirror of that - left (0) = oldest/EARLIEST_YEAR,
+  // right (MAX) = Now - so dragging right moves forward in time, matching
+  // how a timeline normally reads.
   const [monthsBack, setMonthsBack] = useState(0)
   const debounceRef = useRef<number | undefined>(undefined)
+  const sliderValue = MAX_MONTHS_BACK - monthsBack
 
-  const handleChange = (value: number) => {
+  const handleChange = (position: number) => {
+    const value = MAX_MONTHS_BACK - position
     setMonthsBack(value)
     // Fires continuously while dragging - debounce so we only actually
     // fetch once the user settles on a value, not on every tick.
@@ -77,22 +83,23 @@ export default function TimelinePicker({ onChange }: Props) {
   return (
     <div className="timeline-picker">
       <span className="timeline-label">{formatLabel(monthsBack)}</span>
+      <span className="timeline-range-label">{EARLIEST_YEAR}</span>
       <input
         type="range"
         min={0}
         max={MAX_MONTHS_BACK}
         step={1}
-        value={monthsBack}
+        value={sliderValue}
         list="timeline-ticks"
         onChange={(e) => handleChange(Number(e.target.value))}
         className="timeline-slider"
       />
       <datalist id="timeline-ticks">
         {TICKS.map((tick) => (
-          <option key={tick} value={tick} />
+          <option key={tick} value={MAX_MONTHS_BACK - tick} />
         ))}
       </datalist>
-      <span className="timeline-range-label">{EARLIEST_YEAR}</span>
+      <span className="timeline-range-label">Now</span>
     </div>
   )
 }
