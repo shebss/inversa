@@ -197,6 +197,24 @@ def _compute_previously_seen(current_species: list[dict], baseline_species: list
     return flagged[: settings.previously_seen_limit]
 
 
+def _apply_true_last_seen(species: list[dict], now_species: list[dict]) -> list[dict]:
+    """"Last seen" shouldn't be artificially capped by whatever historical
+    window is being browsed - if a species browsed at, say, August 2024 has
+    also been seen in the current ~30-day window, show that more recent
+    date instead of the older one from the browsed window. Returns a new
+    list/dicts rather than mutating in place, since `species` may be the
+    same object stored in the response cache."""
+    now_last_seen = {s["scientific_name"]: s["most_recent_observed_on"] for s in now_species}
+
+    updated = []
+    for s in species:
+        recent_date = now_last_seen.get(s["scientific_name"])
+        if recent_date and (not s["most_recent_observed_on"] or recent_date > s["most_recent_observed_on"]):
+            s = {**s, "most_recent_observed_on": recent_date}
+        updated.append(s)
+    return updated
+
+
 @router.post("/api/route-species")
 async def route_species(req: RouteSpeciesRequest):
     d1, d2 = _resolve_date_window(req)
@@ -205,9 +223,20 @@ async def route_species(req: RouteSpeciesRequest):
 
     baseline_d1, baseline_d2 = _shift_window_back_one_year(d1, d2)
     baseline = await _fetch_species_for_window(req, route, sample_points, baseline_d1, baseline_d2)
+    previously_seen = _compute_previously_seen(current["species"], baseline["species"])
 
-    current["previously_seen"] = _compute_previously_seen(current["species"], baseline["species"])
-    return current
+    species = current["species"]
+    is_current_window = d2 == date.today().isoformat()
+    if not is_current_window:
+        now_d1 = (date.today() - timedelta(days=settings.default_recent_window_days)).isoformat()
+        now_d2 = date.today().isoformat()
+        now_data = await _fetch_species_for_window(req, route, sample_points, now_d1, now_d2)
+        species = _apply_true_last_seen(species, now_data["species"])
+
+    # Build a new response dict rather than mutating `current` - it's the
+    # same object cached under this window's key, and mutating it would
+    # corrupt future cache hits with data computed for this specific request.
+    return {**current, "species": species, "previously_seen": previously_seen}
 
 
 @router.post("/api/query-species")
