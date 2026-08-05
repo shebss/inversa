@@ -37,11 +37,16 @@ class Settings(BaseSettings):
     recency_weight: float = 0.7
     rarity_weight: float = 0.3
 
-    # "Previously seen" comparison: a species needs at least this many
-    # observations in the same-season baseline window (one year earlier) to
-    # count as a former regular that's now missing - filters out one-off
-    # vagrant sightings from being flagged as a meaningful absence.
+    # "Previously seen" comparison: checks every year back to this one (same
+    # as the timeline's own earliest year - see TimelinePicker.tsx for the
+    # empirical data-density check behind that cutoff) in the same-season
+    # window, rather than just one prior year. A species needs at least
+    # min_baseline_observations in a given year to count for that year, and
+    # needs to qualify in at least min_regular_years of them to be flagged -
+    # a single fluky absent (or present) year isn't enough either way.
+    earliest_data_year: int = 2020
     min_baseline_observations: int = 2
+    min_regular_years: int = 2
     previously_seen_limit: int = 10
 
 

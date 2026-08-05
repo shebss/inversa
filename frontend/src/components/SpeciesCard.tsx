@@ -22,6 +22,9 @@ export default function SpeciesCard({ s }: { s: Species }) {
         <div className="species-meta">
           <span>Last seen {s.most_recent_observed_on ?? 'unknown'}</span>
           <span>{s.observation_count} sighting{s.observation_count === 1 ? '' : 's'}</span>
+          {s.years_seen !== undefined && (
+            <span>seen in {s.years_seen} of the last {s.years_checked} years</span>
+          )}
           {s.sources.map((source) => (
             <span key={source} className="species-badge">
               {formatSourceBadge(source)}

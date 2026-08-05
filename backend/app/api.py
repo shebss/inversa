@@ -31,19 +31,18 @@ def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
     return d1, today.isoformat()
 
 
-def _shift_window_back_one_year(d1: str, d2: str) -> tuple[str, str]:
-    """Same calendar window, one year earlier - the baseline for "previously
-    seen" comparisons. Always same-season-different-year, never a mismatched
-    comparison (e.g. summer vs. spring), so migratory/seasonal species aren't
-    flagged as "missing" just because the two windows land in different
-    parts of the year."""
+def _shift_window_to_year(d1: str, d2: str, year: int) -> tuple[str, str]:
+    """Same calendar window, moved to a different year - always a
+    same-season comparison, never a mismatched one (e.g. summer vs. spring),
+    so migratory/seasonal species aren't flagged as "missing" just because
+    two windows land in different parts of the year."""
 
     def _shift(d: date) -> date:
         try:
-            return d.replace(year=d.year - 1)
+            return d.replace(year=year)
         except ValueError:
-            # Feb 29 falling on a non-leap baseline year.
-            return d.replace(year=d.year - 1, day=28)
+            # Feb 29 falling on a non-leap target year.
+            return d.replace(year=year, day=28)
 
     return (
         _shift(date.fromisoformat(d1)).isoformat(),
@@ -185,15 +184,35 @@ async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> di
     return await _fetch_species_for_window(req, route, sample_points, d1, d2)
 
 
-def _compute_previously_seen(current_species: list[dict], baseline_species: list[dict]) -> list[dict]:
-    current_names = {s["scientific_name"] for s in current_species}
+def _compute_previously_seen(now_species: list[dict], yearly_results: list[dict]) -> list[dict]:
+    """Aggregates the same-season window across every baseline year: a
+    species must clear min_baseline_observations in a given year to count
+    for that year, and must qualify in at least min_regular_years of them to
+    be flagged - a single unusually good (or bad) year isn't enough on its
+    own, in either direction."""
+    now_names = {s["scientific_name"] for s in now_species}
+
+    by_species: dict[str, dict] = {}
+    for yearly in yearly_results:
+        for s in yearly["species"]:
+            if s["observation_count"] < settings.min_baseline_observations:
+                continue
+            name = s["scientific_name"]
+            entry = by_species.setdefault(name, {**s, "years_seen": 0, "observation_count": 0})
+            entry["years_seen"] += 1
+            entry["observation_count"] += s["observation_count"]
+            if not entry["most_recent_observed_on"] or (
+                s["most_recent_observed_on"] or ""
+            ) > entry["most_recent_observed_on"]:
+                entry["most_recent_observed_on"] = s["most_recent_observed_on"]
+
+    years_checked = len(yearly_results)
     flagged = [
-        s
-        for s in baseline_species
-        if s["scientific_name"] not in current_names
-        and s["observation_count"] >= settings.min_baseline_observations
+        {**entry, "years_checked": years_checked}
+        for name, entry in by_species.items()
+        if entry["years_seen"] >= settings.min_regular_years and name not in now_names
     ]
-    flagged.sort(key=lambda s: s["observation_count"], reverse=True)
+    flagged.sort(key=lambda s: (s["years_seen"], s["observation_count"]), reverse=True)
     return flagged[: settings.previously_seen_limit]
 
 
@@ -234,13 +253,23 @@ async def route_species(req: RouteSpeciesRequest):
         species = _apply_true_last_seen(current["species"], now_species)
 
     # "Keep an eye out" always compares the real present to the same season
-    # one year earlier - independent of whatever window is being browsed via
-    # the timeline. It's an actionable "go look for this" prompt, which only
-    # makes sense relative to now, not to some past window someone is
-    # scrubbing through out of curiosity.
-    baseline_d1, baseline_d2 = _shift_window_back_one_year(now_d1, now_d2)
-    baseline = await _fetch_species_for_window(req, route, sample_points, baseline_d1, baseline_d2)
-    previously_seen = _compute_previously_seen(now_species, baseline["species"])
+    # across every prior year back to earliest_data_year - independent of
+    # whatever window is being browsed via the timeline. It's an actionable
+    # "go look for this" prompt, which only makes sense relative to now, not
+    # to some past window someone is scrubbing through out of curiosity.
+    # Fired concurrently rather than one-at-a-time, since each additional
+    # year is otherwise a fully sequential extra round trip.
+    baseline_windows = [
+        _shift_window_to_year(now_d1, now_d2, year)
+        for year in range(settings.earliest_data_year, today.year)
+    ]
+    yearly_results = await asyncio.gather(
+        *[
+            _fetch_species_for_window(req, route, sample_points, bd1, bd2)
+            for bd1, bd2 in baseline_windows
+        ]
+    )
+    previously_seen = _compute_previously_seen(now_species, yearly_results)
 
     # Build a new response dict rather than mutating `current` - it's the
     # same object cached under this window's key, and mutating it would

@@ -22,6 +22,11 @@ export interface Species {
   rarity_score: number
   score: number
   reason?: string
+  // Only present on previously_seen entries: how many of the baseline
+  // years (back to 2020) this species cleared the observation threshold
+  // in, out of how many years were checked in total.
+  years_seen?: number
+  years_checked?: number
 }
 
 export interface RouteSpeciesResponse {
