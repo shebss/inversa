@@ -60,7 +60,11 @@ export default function SpeciesList({ species, loading }: Props) {
     <div className="species-groups">
       {CATEGORY_ORDER.map(({ key, label }) => {
         // .filter() preserves the incoming (already score-sorted) order.
-        const group = species.filter((s) => s.category === key)
+        // The extra .sort() is stable, so it only reorders across the
+        // has-photo/no-photo split - within each side, score order holds.
+        const group = species
+          .filter((s) => s.category === key)
+          .sort((a, b) => (a.photo_url ? 0 : 1) - (b.photo_url ? 0 : 1))
         if (group.length === 0) return null
         return (
           <section key={key} className="species-group">
