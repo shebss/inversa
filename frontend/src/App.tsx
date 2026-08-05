@@ -29,6 +29,8 @@ function App() {
   const [loadingRoute, setLoadingRoute] = useState(false)
   const [loadingQuery, setLoadingQuery] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [routeLoadSeconds, setRouteLoadSeconds] = useState<number | null>(null)
+  const [queryLoadSeconds, setQueryLoadSeconds] = useState<number | null>(null)
 
   const handleMapClick = (point: LatLng) => {
     if (start && end) {
@@ -56,10 +58,15 @@ function App() {
     setError(null)
     setQueriedSpecies(null)
     setActiveQuery(null)
+    setRouteLoadSeconds(null)
+    const startedAt = performance.now()
 
     fetchRouteSpecies(start, end, mode, dateWindow)
       .then((data) => {
-        if (!cancelled) setRouteData(data)
+        if (!cancelled) {
+          setRouteData(data)
+          setRouteLoadSeconds((performance.now() - startedAt) / 1000)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -81,11 +88,14 @@ function App() {
     if (!start || !end) return
     setLoadingQuery(true)
     setError(null)
+    setQueryLoadSeconds(null)
+    const startedAt = performance.now()
 
     queryRouteSpecies(start, end, mode, query, dateWindow)
       .then((data) => {
         setQueriedSpecies(data.species)
         setActiveQuery(query)
+        setQueryLoadSeconds((performance.now() - startedAt) / 1000)
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : 'Query failed.')
@@ -142,6 +152,7 @@ function App() {
               {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
               {Math.round(routeData.route.duration_s / 60)} min &middot; data from{' '}
               {routeData.date_window.d1} to {routeData.date_window.d2}
+              {routeLoadSeconds !== null && <> &middot; loaded in {routeLoadSeconds.toFixed(1)}s</>}
             </p>
           )}
         </div>
@@ -153,7 +164,12 @@ function App() {
             onClear={handleClearSearch}
             active={activeQuery !== null}
           />
-          {activeQuery && <p className="active-query">Showing results for "{activeQuery}"</p>}
+          {activeQuery && (
+            <p className="active-query">
+              Showing results for "{activeQuery}"
+              {queryLoadSeconds !== null && ` (answered in ${queryLoadSeconds.toFixed(1)}s)`}
+            </p>
+          )}
           {error && <p className="error-banner">{error}</p>}
           {!start && !end && <p className="species-list-status">Pick a start point on the map.</p>}
           {start && !end && <p className="species-list-status">Now pick an end point.</p>}
