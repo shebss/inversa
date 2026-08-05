@@ -34,6 +34,10 @@ export interface RouteSpeciesResponse {
   date_window: { d1: string; d2: string }
   observations: Record<string, unknown[]>
   species: Species[]
+  // Species seen in this same calendar window one year earlier, but absent
+  // now - always a same-season comparison, so a migratory species being out
+  // of season never shows up here as a false "missing" flag.
+  previously_seen: Species[]
   errors: { source: string; error: string }[]
 }
 

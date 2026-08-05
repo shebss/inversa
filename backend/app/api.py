@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from app.cache import nl_query_cache, route_species_cache
+from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.config import settings
 from app.merge import merge_species
 from app.models import QuerySpeciesRequest, RouteSpeciesRequest
@@ -29,6 +29,38 @@ def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
     today = date.today()
     d1 = (today - timedelta(days=settings.default_recent_window_days)).isoformat()
     return d1, today.isoformat()
+
+
+def _shift_window_back_one_year(d1: str, d2: str) -> tuple[str, str]:
+    """Same calendar window, one year earlier - the baseline for "previously
+    seen" comparisons. Always same-season-different-year, never a mismatched
+    comparison (e.g. summer vs. spring), so migratory/seasonal species aren't
+    flagged as "missing" just because the two windows land in different
+    parts of the year."""
+
+    def _shift(d: date) -> date:
+        try:
+            return d.replace(year=d.year - 1)
+        except ValueError:
+            # Feb 29 falling on a non-leap baseline year.
+            return d.replace(year=d.year - 1, day=28)
+
+    return (
+        _shift(date.fromisoformat(d1)).isoformat(),
+        _shift(date.fromisoformat(d2)).isoformat(),
+    )
+
+
+def _route_cache_key(req: RouteSpeciesRequest) -> str:
+    payload = {
+        "start_lat": round(req.start_lat, 4),
+        "start_lng": round(req.start_lng, 4),
+        "end_lat": round(req.end_lat, 4),
+        "end_lng": round(req.end_lng, 4),
+        "mode": req.mode,
+        "sample_interval_m": req.sample_interval_m,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def _cache_key(req: RouteSpeciesRequest, d1: str, d2: str) -> str:
@@ -58,15 +90,14 @@ def _dedupe(records: list[dict]) -> list[dict]:
     return deduped
 
 
-async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> dict:
-    """The full pipeline: route -> sample -> fetch -> dedupe -> merge -> score.
-    Cached under the route+window key. Shared by the plain route-species
-    endpoint and the NL query endpoint, so a query never re-fetches data
-    that's already sitting in the cache."""
-    cache_key = _cache_key(req, d1, d2)
-    cached = route_species_cache.get(cache_key)
+async def _get_route_and_samples(req: RouteSpeciesRequest) -> tuple[dict, list]:
+    """Route geometry only - independent of date window, so it's cached
+    separately and reused across every window queried for the same route
+    (current view, timeline scrubbing, and the "previously seen" baseline)."""
+    cache_key = _route_cache_key(req)
+    cached = route_cache.get(cache_key)
     if cached is not None:
-        return cached
+        return cached["route"], cached["sample_points"]
 
     try:
         route = await get_route(
@@ -86,6 +117,19 @@ async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> di
         )
 
     sample_points = sample_route(route["coordinates"], req.sample_interval_m)
+    route_cache.set(cache_key, {"route": route, "sample_points": sample_points})
+    return route, sample_points
+
+
+async def _fetch_species_for_window(
+    req: RouteSpeciesRequest, route: dict, sample_points: list, d1: str, d2: str
+) -> dict:
+    """Tri-source fetch -> dedupe -> merge -> score for one route + date
+    window. Cached under the route+window key."""
+    cache_key = _cache_key(req, d1, d2)
+    cached = route_species_cache.get(cache_key)
+    if cached is not None:
+        return cached
 
     # eBird's endpoint always returns *today's* recent sightings regardless of
     # what d1/d2 is passed - it has no way to answer a historical query. For
@@ -136,10 +180,34 @@ async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> di
     return response
 
 
+async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> dict:
+    route, sample_points = await _get_route_and_samples(req)
+    return await _fetch_species_for_window(req, route, sample_points, d1, d2)
+
+
+def _compute_previously_seen(current_species: list[dict], baseline_species: list[dict]) -> list[dict]:
+    current_names = {s["scientific_name"] for s in current_species}
+    flagged = [
+        s
+        for s in baseline_species
+        if s["scientific_name"] not in current_names
+        and s["observation_count"] >= settings.min_baseline_observations
+    ]
+    flagged.sort(key=lambda s: s["observation_count"], reverse=True)
+    return flagged[: settings.previously_seen_limit]
+
+
 @router.post("/api/route-species")
 async def route_species(req: RouteSpeciesRequest):
     d1, d2 = _resolve_date_window(req)
-    return await _fetch_route_species(req, d1, d2)
+    route, sample_points = await _get_route_and_samples(req)
+    current = await _fetch_species_for_window(req, route, sample_points, d1, d2)
+
+    baseline_d1, baseline_d2 = _shift_window_back_one_year(d1, d2)
+    baseline = await _fetch_species_for_window(req, route, sample_points, baseline_d1, baseline_d2)
+
+    current["previously_seen"] = _compute_previously_seen(current["species"], baseline["species"])
+    return current
 
 
 @router.post("/api/query-species")

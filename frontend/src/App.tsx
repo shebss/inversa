@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css'
 import './App.css'
 import MapView from './components/MapView'
 import SpeciesList from './components/SpeciesList'
+import PreviouslySeen from './components/PreviouslySeen'
 import SearchBar from './components/SearchBar'
 import TimelinePicker from './components/TimelinePicker'
 import {
@@ -173,6 +174,7 @@ function App() {
           {error && <p className="error-banner">{error}</p>}
           {!start && !end && <p className="species-list-status">Pick a start point on the map.</p>}
           {start && !end && <p className="species-list-status">Now pick an end point.</p>}
+          {routeData && <PreviouslySeen species={routeData.previously_seen} />}
           {(start && end) && (
             <SpeciesList species={displayedSpecies} loading={loadingRoute || loadingQuery} />
           )}

@@ -37,5 +37,12 @@ class Settings(BaseSettings):
     recency_weight: float = 0.7
     rarity_weight: float = 0.3
 
+    # "Previously seen" comparison: a species needs at least this many
+    # observations in the same-season baseline window (one year earlier) to
+    # count as a former regular that's now missing - filters out one-off
+    # vagrant sightings from being flagged as a meaningful absence.
+    min_baseline_observations: int = 2
+    previously_seen_limit: int = 10
+
 
 settings = Settings()

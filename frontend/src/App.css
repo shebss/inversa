@@ -154,6 +154,31 @@
   font-size: 14px;
 }
 
+.previously-seen {
+  margin: 12px 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(217, 119, 6, 0.08);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+
+.previously-seen-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.previously-seen-subtitle {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.previously-seen .species-list {
+  padding: 0;
+}
+
 .species-list-status {
   padding: 24px 16px;
   color: var(--text);
