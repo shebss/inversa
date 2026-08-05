@@ -52,15 +52,26 @@ def _reason_category(label: str) -> Callable[[dict], str]:
 # or novel should fall through to Claude, not get silently mis-answered by a rule.
 _RULES: list[tuple[list[str], ObjectiveMatch]] = [
     (
-        ["rarest", "least common", "least seen", "most uncommon", "hardest to find"],
+        [
+            "rarest", "least common", "least seen", "most uncommon", "hardest to find",
+            "rare", "scarcest", "least abundant", "least frequently seen", "least often seen",
+            "hardest to spot", "most uncomon",
+        ],
         ObjectiveMatch("rarest", lambda s: s["observation_count"], False, _reason_rarest),
     ),
     (
-        ["most common", "most seen", "most frequent", "easiest to find"],
+        [
+            "most common", "most seen", "most frequent", "easiest to find",
+            "common", "most abundant", "abundant", "most often seen", "easiest to spot",
+            "most commom", "most abundent", "abundent",
+        ],
         ObjectiveMatch("most common", lambda s: s["observation_count"], True, _reason_common),
     ),
     (
-        ["most recent", "most recently seen", "newest sighting", "just seen", "seen most recently"],
+        [
+            "most recent", "most recently seen", "newest sighting", "just seen", "seen most recently",
+            "latest sighting", "last seen", "most recently observed", "recently seen",
+        ],
         ObjectiveMatch(
             "most recent",
             lambda s: s["most_recent_observed_on"],
@@ -70,7 +81,11 @@ _RULES: list[tuple[list[str], ObjectiveMatch]] = [
         ),
     ),
     (
-        ["least recently seen", "hasn't been seen", "longest since", "oldest sighting"],
+        [
+            "least recently seen", "hasnt been seen", "longest since", "oldest sighting",
+            "least recent", "longest gap", "stalest sighting", "not seen recently",
+            "not seen in a while", "longest time since",
+        ],
         ObjectiveMatch(
             "least recently seen",
             lambda s: s["most_recent_observed_on"],
@@ -80,15 +95,19 @@ _RULES: list[tuple[list[str], ObjectiveMatch]] = [
         ),
     ),
     (
-        ["most confirmed", "most corroborated", "most verified", "most sources"],
+        [
+            "most confirmed", "most corroborated", "most verified", "most sources",
+            "best confirmed", "most reliable", "most trusted", "most validated",
+            "best documented", "most corroberated", "most corraborated",
+        ],
         ObjectiveMatch("most corroborated", lambda s: len(s.get("sources") or []), True, _reason_corroborated),
     ),
 ]
 
 _CATEGORY_RULES: list[tuple[list[str], str]] = [
-    (["plants only", "just plants", "just the plants"], "plant"),
-    (["fungi only", "just fungi", "just the fungi", "mushrooms"], "fungus"),
-    (["animals only", "just animals", "just the animals"], "animal"),
+    (["plants only", "just plants", "just the plants", "only plants", "plants"], "plant"),
+    (["fungi only", "just fungi", "just the fungi", "mushrooms", "only fungi", "fungi"], "fungus"),
+    (["animals only", "just animals", "just the animals", "only animals", "animals"], "animal"),
 ]
 
 # Filler words that don't carry meaning on their own - if anything OTHER than these and a
@@ -124,7 +143,10 @@ def _fully_recognized(remainder: str) -> bool:
 
 
 def classify(query: str) -> ObjectiveMatch | None:
-    normalized = " ".join(query.strip().lower().split())
+    # Drop apostrophes so "hasn't"/"hasnt" and similar contractions match the same
+    # way - a very common typo, not worth a whole phrase variant per case.
+    stripped = query.strip().lower().replace("'", "").replace("’", "")
+    normalized = " ".join(stripped.split())
     remainder, limit = _extract_limit(normalized)
 
     sort_match: ObjectiveMatch | None = None
