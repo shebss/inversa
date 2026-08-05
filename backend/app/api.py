@@ -32,16 +32,12 @@ def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
 
 
 def _shift_window_to_year(d1: str, d2: str, year: int) -> tuple[str, str]:
-    """Same calendar window, moved to a different year - always a
-    same-season comparison, never a mismatched one (e.g. summer vs. spring),
-    so migratory/seasonal species aren't flagged as "missing" just because
-    two windows land in different parts of the year."""
+    """Same calendar window, moved to a different year - keeps comparisons same-season."""
 
     def _shift(d: date) -> date:
         try:
             return d.replace(year=year)
         except ValueError:
-            # Feb 29 falling on a non-leap target year.
             return d.replace(year=year, day=28)
 
     return (
@@ -64,10 +60,7 @@ def _route_cache_key(req: RouteSpeciesRequest) -> str:
 
 def _cache_key(req: RouteSpeciesRequest, d1: str, d2: str) -> str:
     payload = req.model_dump()
-    # QuerySpeciesRequest adds a `query` field on top of RouteSpeciesRequest -
-    # exclude it here so the route-level cache key only reflects route
-    # parameters. The query text is folded in separately (normalized) when
-    # building the NL cache key.
+    # Query text is folded in separately when building the NL cache key.
     payload.pop("query", None)
     for key in ("start_lat", "start_lng", "end_lat", "end_lng"):
         payload[key] = round(payload[key], 4)
@@ -76,8 +69,7 @@ def _cache_key(req: RouteSpeciesRequest, d1: str, d2: str) -> str:
 
 
 def _dedupe(records: list[dict]) -> list[dict]:
-    """Adjacent sample-point radii overlap, so the same observation can be
-    returned by more than one point - collapse on (source, source_id)."""
+    """Collapses on source_id since overlapping sample-point radii can return the same observation twice."""
     seen: set[str] = set()
     deduped = []
     for record in records:
@@ -90,9 +82,7 @@ def _dedupe(records: list[dict]) -> list[dict]:
 
 
 async def _get_route_and_samples(req: RouteSpeciesRequest) -> tuple[dict, list]:
-    """Route geometry only - independent of date window, so it's cached
-    separately and reused across every window queried for the same route
-    (current view, timeline scrubbing, and the "previously seen" baseline)."""
+    """Route geometry only - cached independent of date window, reused across timeline/baseline queries."""
     cache_key = _route_cache_key(req)
     cached = route_cache.get(cache_key)
     if cached is not None:
@@ -123,17 +113,14 @@ async def _get_route_and_samples(req: RouteSpeciesRequest) -> tuple[dict, list]:
 async def _fetch_species_for_window(
     req: RouteSpeciesRequest, route: dict, sample_points: list, d1: str, d2: str
 ) -> dict:
-    """Tri-source fetch -> dedupe -> merge -> score for one route + date
-    window. Cached under the route+window key."""
+    """Tri-source fetch -> dedupe -> merge -> score for one route + date window."""
     cache_key = _cache_key(req, d1, d2)
     cached = route_species_cache.get(cache_key)
     if cached is not None:
         return cached
 
-    # eBird's endpoint always returns *today's* recent sightings regardless of
-    # what d1/d2 is passed - it has no way to answer a historical query. For
-    # any window that isn't the current one, including it would mislabel
-    # today's bird sightings as belonging to the past.
+    # eBird always returns today's sightings regardless of d1/d2, so only include it
+    # for the current window - otherwise it'd mislabel today's sightings as historical.
     is_current_window = d2 == date.today().isoformat()
 
     async with httpx.AsyncClient(timeout=15) as client:
@@ -185,11 +172,8 @@ async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> di
 
 
 def _compute_previously_seen(now_species: list[dict], yearly_results: list[dict]) -> list[dict]:
-    """Aggregates the same-season window across every baseline year: a
-    species must clear min_baseline_observations in a given year to count
-    for that year, and must qualify in at least min_regular_years of them to
-    be flagged - a single unusually good (or bad) year isn't enough on its
-    own, in either direction."""
+    """Flags species seen in >= min_regular_years of the baseline years (each needing
+    >= min_baseline_observations) but absent now - avoids flagging on a single fluky year."""
     now_names = {s["scientific_name"] for s in now_species}
 
     by_species: dict[str, dict] = {}
@@ -217,12 +201,9 @@ def _compute_previously_seen(now_species: list[dict], yearly_results: list[dict]
 
 
 def _apply_true_last_seen(species: list[dict], now_species: list[dict]) -> list[dict]:
-    """"Last seen" shouldn't be artificially capped by whatever historical
-    window is being browsed - if a species browsed at, say, August 2024 has
-    also been seen in the current ~30-day window, show that more recent
-    date instead of the older one from the browsed window. Returns a new
-    list/dicts rather than mutating in place, since `species` may be the
-    same object stored in the response cache."""
+    """Overrides most_recent_observed_on with the true current-window date, if more recent,
+    so "last seen" isn't capped by whatever historical window is being browsed. Returns a
+    new list rather than mutating, since `species` may be the object stored in the cache."""
     now_last_seen = {s["scientific_name"]: s["most_recent_observed_on"] for s in now_species}
 
     updated = []
@@ -252,13 +233,8 @@ async def route_species(req: RouteSpeciesRequest):
         now_species = now_data["species"]
         species = _apply_true_last_seen(current["species"], now_species)
 
-    # "Keep an eye out" always compares the real present to the same season
-    # across every prior year back to earliest_data_year - independent of
-    # whatever window is being browsed via the timeline. It's an actionable
-    # "go look for this" prompt, which only makes sense relative to now, not
-    # to some past window someone is scrubbing through out of curiosity.
-    # Fired concurrently rather than one-at-a-time, since each additional
-    # year is otherwise a fully sequential extra round trip.
+    # "Keep an eye out" always compares to the real present, independent of the
+    # timeline window being browsed - fired concurrently across baseline years.
     baseline_windows = [
         _shift_window_to_year(now_d1, now_d2, year)
         for year in range(settings.earliest_data_year, today.year)
@@ -271,9 +247,7 @@ async def route_species(req: RouteSpeciesRequest):
     )
     previously_seen = _compute_previously_seen(now_species, yearly_results)
 
-    # Build a new response dict rather than mutating `current` - it's the
-    # same object cached under this window's key, and mutating it would
-    # corrupt future cache hits with data computed for this specific request.
+    # New dict, not a mutation of `current` - that object is stored in the cache.
     return {**current, "species": species, "previously_seen": previously_seen}
 
 

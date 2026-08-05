@@ -160,11 +160,7 @@
   background: rgba(217, 119, 6, 0.08);
   border: 1px solid rgba(217, 119, 6, 0.3);
   overflow: hidden;
-  /* .species-panel is a column flex container, and a flex item's automatic
-     min-height only respects its content size when overflow is visible -
-     with overflow: hidden set above, min-height defaults to 0, so this
-     section was being squeezed to 0px tall by its much-taller sibling
-     (the species list) without this. */
+  /* overflow:hidden zeroes a flex item's auto min-height, so without this the taller sibling squeezes it to 0. */
   flex-shrink: 0;
 }
 

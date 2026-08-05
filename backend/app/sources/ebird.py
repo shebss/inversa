@@ -4,9 +4,7 @@ from app.config import settings
 
 BASE_URL = "https://api.ebird.org/v2/data/obs/geo/recent"
 
-# eBird's radius-based "nearby observations" endpoint only covers a recent
-# lookback window (max ~30 days) - it can't answer arbitrary historical date
-# queries, so it's only used for the "current" view, not the timeline feature.
+# eBird only supports a recent lookback (max ~30 days), no arbitrary historical queries.
 MAX_BACK_DAYS = 30
 
 

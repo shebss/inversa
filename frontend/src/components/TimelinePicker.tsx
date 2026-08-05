@@ -8,12 +8,7 @@ interface Props {
 const WINDOW_DAYS = 30
 const DEBOUNCE_MS = 400
 
-// Earliest reachable month. Anchored to a real calendar date (not a fixed
-// months-back count) so it stays pinned to January 2020 as time passes,
-// rather than drifting forward every year. Checked empirically against
-// this app's actual data sources: iNaturalist had ~5 observations for a
-// test area in August 2015 vs. ~260 in August 2020, and GBIF showed the
-// same gap (315 vs. 3,750) - 2015 is too sparse to be a meaningful anchor.
+// 2020 empirically has enough data density; 2015 was too sparse (checked against live sources).
 const EARLIEST_YEAR = 2020
 const EARLIEST_MONTH_INDEX = 0 // January
 
@@ -34,9 +29,7 @@ function targetDate(monthsBack: number): Date {
   return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, 1))
 }
 
-// Keeps every historical window the same width as the "now" view (30 days)
-// so species-mix comparisons across time are apples-to-apples, rather than
-// an artifact of one window being wider than another.
+// Keeps every historical window the same width as "now" (30 days) for apples-to-apples comparisons.
 function monthsBackToWindow(monthsBack: number): DateWindow | null {
   if (monthsBack === 0) return null
   const start = targetDate(monthsBack)
@@ -61,10 +54,7 @@ const TICKS = Array.from({ length: Math.floor(MAX_MONTHS_BACK / 12) + 1 }, (_, i
 )
 
 export default function TimelinePicker({ onChange }: Props) {
-  // monthsBack is the single source of truth for date math (0 = Now). The
-  // slider's raw value is the mirror of that - left (0) = oldest/EARLIEST_YEAR,
-  // right (MAX) = Now - so dragging right moves forward in time, matching
-  // how a timeline normally reads.
+  // Slider value mirrors monthsBack so left = oldest, right = Now, matching normal timeline reading.
   const [monthsBack, setMonthsBack] = useState(0)
   const debounceRef = useRef<number | undefined>(undefined)
   const sliderValue = MAX_MONTHS_BACK - monthsBack
@@ -72,8 +62,7 @@ export default function TimelinePicker({ onChange }: Props) {
   const handleChange = (position: number) => {
     const value = MAX_MONTHS_BACK - position
     setMonthsBack(value)
-    // Fires continuously while dragging - debounce so we only actually
-    // fetch once the user settles on a value, not on every tick.
+    // Debounce so we fetch once the user settles, not on every drag tick.
     if (debounceRef.current !== undefined) window.clearTimeout(debounceRef.current)
     debounceRef.current = window.setTimeout(() => {
       onChange(monthsBackToWindow(value))

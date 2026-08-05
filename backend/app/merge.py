@@ -1,14 +1,9 @@
 import re
 
-# Strips a trailing taxonomic author citation (e.g. "Brehm, 1854",
-# "(Linnaeus, 1758)") from a scientific name, keeping the canonical
-# genus (+ species/subspecies) epithets. Not a full taxonomic parser -
-# good enough to make cross-source string matching work for the common
-# case of "Genus species Author, year".
+# Strips a trailing author citation (e.g. "Brehm, 1854") from a scientific name.
 _BINOMIAL_RE = re.compile(r"^[A-Z][a-zà-ÿ]+(?:\s+[a-zà-ÿ.-]+){0,2}")
 
-# Source priority for picking a representative common name/photo when
-# multiple sources disagree or one is missing it.
+# Priority for picking a representative common name/photo across sources.
 SOURCE_PRIORITY = ["inaturalist", "ebird", "gbif"]
 
 
@@ -20,10 +15,7 @@ def clean_scientific_name(name: str | None) -> str | None:
 
 
 def merge_species(observations: dict[str, list[dict]]) -> list[dict]:
-    """Groups deduped per-source observations into one entry per species,
-    matched on cleaned scientific name. This is string-matching, not real
-    taxonomy reconciliation - occasional near-duplicates (subspecies vs.
-    species-level records that don't share a clean binomial) are expected."""
+    """Groups deduped per-source observations into one entry per species, matched on cleaned scientific name."""
     groups: dict[str, dict] = {}
 
     for source in SOURCE_PRIORITY:

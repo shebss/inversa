@@ -1,8 +1,4 @@
-# Maps iNaturalist's iconic_taxon_name (a mix of kingdom- and class-level
-# groupings) and GBIF's kingdom field onto one shared category. iNaturalist's
-# animal subdivisions (Aves, Mammalia, ...) never appear as a GBIF kingdom
-# value, but having them in one shared map is harmless and keeps both
-# sources going through a single categorization function.
+# Maps both iNaturalist's iconic_taxon_name and GBIF's kingdom onto one shared category.
 _CATEGORY_MAP = {
     "plantae": "plant",
     "fungi": "fungus",

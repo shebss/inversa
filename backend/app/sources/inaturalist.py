@@ -64,7 +64,6 @@ async def fetch_inaturalist(
             }
         )
 
-    # Defensive sort even though the API is asked to order by observed_on
-    # desc server-side - don't rely solely on that holding.
+    # Defensive sort - don't rely solely on the API's server-side ordering.
     results.sort(key=lambda r: r["observed_on"] or "", reverse=True)
     return results

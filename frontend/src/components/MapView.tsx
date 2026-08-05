@@ -11,11 +11,7 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import type { LatLng } from '../api'
 
-// Vite doesn't resolve Leaflet's default marker asset URLs on its own.
-// Passing the icon explicitly to each Marker (rather than patching
-// L.Marker.prototype.options.icon globally) avoids relying on module-load
-// timing for a global default, which was showing up as markers
-// intermittently rendering with no icon.
+// Passed explicitly to each Marker - patching the prototype globally caused missing icons intermittently.
 const markerIcon2xInstance = L.icon({
   iconUrl: markerIcon,
   iconRetinaUrl: markerIcon2x,
@@ -26,10 +22,7 @@ const markerIcon2xInstance = L.icon({
 
 const SF_CENTER: [number, number] = [37.7749, -122.4194]
 
-// Roughly CONUS + Alaska + Canada. Citizen-science coverage (iNaturalist/
-// GBIF/eBird) is much denser here than most other continents, so keeping
-// the map scoped to this region avoids picking a route somewhere sparse
-// and getting a near-empty species list.
+// Roughly CONUS + Alaska + Canada, where citizen-science coverage is densest.
 const US_CANADA_BOUNDS: [[number, number], [number, number]] = [
   [24, -170],
   [72, -50],
@@ -45,9 +38,7 @@ interface Props {
 function ClickHandler({ onMapClick }: { onMapClick: (point: LatLng) => void }) {
   useMapEvents({
     click(e) {
-      // Leaflet renders repeated world copies when panned far horizontally;
-      // raw e.latlng.lng from a click on one of those isn't normalized back
-      // into -180..180 (e.g. -482.4 instead of -122.4), which ORS rejects.
+      // Normalizes lng back into -180..180 for clicks on a repeated world copy (ORS rejects otherwise).
       const wrapped = e.latlng.wrap()
       onMapClick({ lat: wrapped.lat, lng: wrapped.lng })
     },

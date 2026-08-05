@@ -15,17 +15,8 @@ def _days_since(observed_on: str | None, today: date) -> float | None:
 
 
 def score_species(species_list: list[dict]) -> list[dict]:
-    """Adds recency_score, rarity_score, and a blended default score to each
-    species entry, then sorts by that blend (highest first).
-
-    recency_score: exponential decay on days since last observed - a species
-    seen today scores near 1.0, fading toward 0 as it approaches (and
-    exceeds) the query's date window.
-
-    rarity_score: inverse of how many times this species was observed
-    within *this* result set (1 / observation_count) - a rough, route-local
-    stand-in for true regional rarity, not a baseline-compared statistic.
-    """
+    """Adds recency_score (exponential decay on days since last observed), rarity_score
+    (1 / observation_count within this result set), and a blended score; sorts by that blend."""
     today = date.today()
 
     for entry in species_list:

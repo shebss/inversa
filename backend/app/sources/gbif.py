@@ -4,10 +4,7 @@ from app.taxonomy import categorize
 
 BASE_URL = "https://api.gbif.org/v1/occurrence/search"
 
-# GBIF's occurrence search has no sort param - results come back in an
-# arbitrary internal order, not by date. To surface the most recent
-# observations we fetch a wide page (GBIF's per-request max) and sort
-# client-side, rather than trusting the first N results to be recent.
+# GBIF has no sort param, so fetch a wide page (its per-request max) and sort client-side.
 GBIF_FETCH_LIMIT = 300
 
 

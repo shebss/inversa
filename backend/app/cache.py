@@ -23,7 +23,6 @@ class TTLCache:
 
 route_species_cache = TTLCache(ttl_seconds=3600)
 nl_query_cache = TTLCache(ttl_seconds=3600)
-# Route geometry doesn't depend on date window - a separate cache keyed only
-# by (start, end, mode, sample_interval) avoids re-hitting ORS every time the
-# same route is queried for a different window (e.g. dragging the timeline).
+# Keyed only by (start, end, mode, sample_interval) - route geometry doesn't
+# depend on date window, so this avoids re-hitting ORS when only the window changes.
 route_cache = TTLCache(ttl_seconds=3600)

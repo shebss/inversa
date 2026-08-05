@@ -7,9 +7,7 @@ from app.config import settings
 
 MODEL = "claude-opus-5"
 
-# Only send the model's own top-N (species is already sorted by recency/rarity
-# score) rather than the full deduped list - keeps prompt/response tokens
-# bounded on routes with hundreds of species.
+# Caps prompt/response tokens on routes with hundreds of species.
 MAX_SPECIES_SENT = 60
 
 SYSTEM_PROMPT = """You are ranking a list of wildlife species observed along a trail, based on a user's request.

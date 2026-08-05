@@ -22,9 +22,7 @@ export interface Species {
   rarity_score: number
   score: number
   reason?: string
-  // Only present on previously_seen entries: how many of the baseline
-  // years (back to 2020) this species cleared the observation threshold
-  // in, out of how many years were checked in total.
+  // previously_seen entries only: years cleared the observation threshold, out of years checked.
   years_seen?: number
   years_checked?: number
 }
@@ -39,9 +37,7 @@ export interface RouteSpeciesResponse {
   date_window: { d1: string; d2: string }
   observations: Record<string, unknown[]>
   species: Species[]
-  // Species seen in this same calendar window one year earlier, but absent
-  // now - always a same-season comparison, so a migratory species being out
-  // of season never shows up here as a false "missing" flag.
+  // Species regularly seen in this same calendar window in prior years, but absent now.
   previously_seen: Species[]
   errors: { source: string; error: string }[]
 }
