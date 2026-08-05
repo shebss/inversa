@@ -154,39 +154,63 @@
   font-size: 14px;
 }
 
-.previously-seen-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 16px 0;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-}
-
 .previously-seen {
   margin: 12px 16px;
-  padding: 10px 12px;
   border-radius: 8px;
   background: rgba(217, 119, 6, 0.08);
   border: 1px solid rgba(217, 119, 6, 0.3);
+  overflow: hidden;
+  /* .species-panel is a column flex container, and a flex item's automatic
+     min-height only respects its content size when overflow is visible -
+     with overflow: hidden set above, min-height defaults to 0, so this
+     section was being squeezed to 0px tall by its much-taller sibling
+     (the species list) without this. */
+  flex-shrink: 0;
+}
+
+.previously-seen-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.previously-seen-chevron {
+  display: inline-block;
+  font-size: 11px;
+  color: #b45309;
+  transition: transform 0.15s ease;
+}
+
+.previously-seen-chevron.open {
+  transform: rotate(90deg);
 }
 
 .previously-seen-heading {
-  margin: 0;
   font-size: 15px;
   font-weight: 600;
   color: #b45309;
 }
 
+.previously-seen-count {
+  font-weight: 400;
+  color: var(--text);
+}
+
 .previously-seen-subtitle {
-  margin: 2px 0 8px;
+  margin: 0 12px 8px;
   font-size: 13px;
   color: var(--text);
 }
 
 .previously-seen .species-list {
-  padding: 0;
+  padding: 0 12px 10px;
 }
 
 .species-list-status {
