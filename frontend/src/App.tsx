@@ -32,6 +32,7 @@ function App() {
   const [error, setError] = useState<string | null>(null)
   const [routeLoadSeconds, setRouteLoadSeconds] = useState<number | null>(null)
   const [queryLoadSeconds, setQueryLoadSeconds] = useState<number | null>(null)
+  const [showPreviouslySeen, setShowPreviouslySeen] = useState(true)
 
   const handleMapClick = (point: LatLng) => {
     if (start && end) {
@@ -174,7 +175,19 @@ function App() {
           {error && <p className="error-banner">{error}</p>}
           {!start && !end && <p className="species-list-status">Pick a start point on the map.</p>}
           {start && !end && <p className="species-list-status">Now pick an end point.</p>}
-          {routeData && <PreviouslySeen species={routeData.previously_seen} />}
+          {routeData && routeData.previously_seen.length > 0 && (
+            <label className="previously-seen-toggle">
+              <input
+                type="checkbox"
+                checked={showPreviouslySeen}
+                onChange={(e) => setShowPreviouslySeen(e.target.checked)}
+              />
+              Show "Keep an eye out" suggestions
+            </label>
+          )}
+          {routeData && showPreviouslySeen && !activeQuery && (
+            <PreviouslySeen species={routeData.previously_seen} />
+          )}
           {(start && end) && (
             <SpeciesList species={displayedSpecies} loading={loadingRoute || loadingQuery} />
           )}

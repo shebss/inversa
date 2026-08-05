@@ -154,6 +154,16 @@
   font-size: 14px;
 }
 
+.previously-seen-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 16px 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
 .previously-seen {
   margin: 12px 16px;
   padding: 10px 12px;
