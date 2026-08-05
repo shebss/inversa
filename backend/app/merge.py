@@ -38,6 +38,7 @@ def merge_species(observations: dict[str, list[dict]]) -> list[dict]:
                 group = {
                     "scientific_name": clean_name,
                     "common_name": None,
+                    "category": obs.get("category", "other"),
                     "sources": set(),
                     "observation_count": 0,
                     "most_recent_observed_on": None,
@@ -54,6 +55,10 @@ def merge_species(observations: dict[str, list[dict]]) -> list[dict]:
 
             if obs.get("photo_url") and not group["photo_url"]:
                 group["photo_url"] = obs["photo_url"]
+
+            obs_category = obs.get("category", "other")
+            if obs_category != "other" and group["category"] == "other":
+                group["category"] = obs_category
 
             observed_on = obs.get("observed_on")
             if observed_on and (

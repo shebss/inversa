@@ -7,9 +7,12 @@ export interface LatLng {
 
 export type TravelMode = 'walking' | 'cycling'
 
+export type SpeciesCategory = 'animal' | 'plant' | 'fungus' | 'other'
+
 export interface Species {
   scientific_name: string
   common_name: string | null
+  category: SpeciesCategory
   sources: string[]
   observation_count: number
   most_recent_observed_on: string | null

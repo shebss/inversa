@@ -1,6 +1,7 @@
 import httpx
 
 from app.config import settings
+from app.taxonomy import categorize
 
 BASE_URL = "https://api.inaturalist.org/v1/observations"
 
@@ -59,6 +60,7 @@ async def fetch_inaturalist(
                 "lng": obs_lng,
                 "photo_url": (taxon.get("default_photo") or {}).get("square_url"),
                 "source_url": f"https://www.inaturalist.org/observations/{obs.get('id')}",
+                "category": categorize(taxon.get("iconic_taxon_name")),
             }
         )
 

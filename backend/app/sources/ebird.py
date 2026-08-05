@@ -48,6 +48,7 @@ async def fetch_ebird(
                     if obs.get("speciesCode")
                     else None
                 ),
+                "category": "animal",  # eBird is birds-only
             }
         )
     return results

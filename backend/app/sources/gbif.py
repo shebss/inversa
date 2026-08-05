@@ -1,5 +1,7 @@
 import httpx
 
+from app.taxonomy import categorize
+
 BASE_URL = "https://api.gbif.org/v1/occurrence/search"
 
 # GBIF's occurrence search has no sort param - results come back in an
@@ -52,6 +54,7 @@ async def fetch_gbif(
                     if occ.get("key")
                     else None
                 ),
+                "category": categorize(occ.get("kingdom")),
             }
         )
     return results
