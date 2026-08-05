@@ -6,12 +6,14 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from app.cache import route_species_cache
+from app.cache import nl_query_cache, route_species_cache
 from app.config import settings
 from app.merge import merge_species
-from app.models import RouteSpeciesRequest
+from app.models import QuerySpeciesRequest, RouteSpeciesRequest
+from app.nl_query import normalize_query, rank_species_by_query
 from app.routing import RouteError, get_route
 from app.sampling import sample_route
+from app.scoring import score_species
 from app.sources.ebird import fetch_ebird
 from app.sources.gbif import fetch_gbif
 from app.sources.inaturalist import fetch_inaturalist
@@ -31,6 +33,11 @@ def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
 
 def _cache_key(req: RouteSpeciesRequest, d1: str, d2: str) -> str:
     payload = req.model_dump()
+    # QuerySpeciesRequest adds a `query` field on top of RouteSpeciesRequest -
+    # exclude it here so the route-level cache key only reflects route
+    # parameters. The query text is folded in separately (normalized) when
+    # building the NL cache key.
+    payload.pop("query", None)
     for key in ("start_lat", "start_lng", "end_lat", "end_lng"):
         payload[key] = round(payload[key], 4)
     payload["d1"], payload["d2"] = d1, d2
@@ -51,9 +58,11 @@ def _dedupe(records: list[dict]) -> list[dict]:
     return deduped
 
 
-@router.post("/api/route-species")
-async def route_species(req: RouteSpeciesRequest):
-    d1, d2 = _resolve_date_window(req)
+async def _fetch_route_species(req: RouteSpeciesRequest, d1: str, d2: str) -> dict:
+    """The full pipeline: route -> sample -> fetch -> dedupe -> merge -> score.
+    Cached under the route+window key. Shared by the plain route-species
+    endpoint and the NL query endpoint, so a query never re-fetches data
+    that's already sitting in the cache."""
     cache_key = _cache_key(req, d1, d2)
     cached = route_species_cache.get(cache_key)
     if cached is not None:
@@ -99,7 +108,7 @@ async def route_species(req: RouteSpeciesRequest):
     for source in SOURCE_ORDER:
         observations[source] = _dedupe(observations[source])
 
-    species = merge_species(observations)
+    species = score_species(merge_species(observations))
 
     response = {
         "route": {
@@ -116,3 +125,31 @@ async def route_species(req: RouteSpeciesRequest):
 
     route_species_cache.set(cache_key, response)
     return response
+
+
+@router.post("/api/route-species")
+async def route_species(req: RouteSpeciesRequest):
+    d1, d2 = _resolve_date_window(req)
+    return await _fetch_route_species(req, d1, d2)
+
+
+@router.post("/api/query-species")
+async def query_species(req: QuerySpeciesRequest):
+    d1, d2 = _resolve_date_window(req)
+    route_data = await _fetch_route_species(req, d1, d2)
+
+    normalized_query = normalize_query(req.query)
+    route_key = _cache_key(req, d1, d2)
+    nl_key = hashlib.sha256(f"{route_key}:{normalized_query}".encode()).hexdigest()
+
+    cached = nl_query_cache.get(nl_key)
+    if cached is not None:
+        return {"species": cached, "cached": True}
+
+    try:
+        ranked = await rank_species_by_query(route_data["species"], req.query)
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+    nl_query_cache.set(nl_key, ranked)
+    return {"species": ranked, "cached": False}

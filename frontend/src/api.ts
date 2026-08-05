@@ -1,0 +1,92 @@
+const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
+
+export interface LatLng {
+  lat: number
+  lng: number
+}
+
+export type TravelMode = 'walking' | 'cycling'
+
+export interface Species {
+  scientific_name: string
+  common_name: string | null
+  sources: string[]
+  observation_count: number
+  most_recent_observed_on: string | null
+  photo_url: string | null
+  source_url: string | null
+  recency_score: number
+  rarity_score: number
+  score: number
+  reason?: string
+}
+
+export interface RouteSpeciesResponse {
+  route: {
+    coordinates: [number, number][]
+    distance_m: number
+    duration_s: number
+  }
+  sample_points: [number, number][]
+  date_window: { d1: string; d2: string }
+  observations: Record<string, unknown[]>
+  species: Species[]
+  errors: { source: string; error: string }[]
+}
+
+export interface QuerySpeciesResponse {
+  species: Species[]
+  cached: boolean
+}
+
+class ApiError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(data?.detail ?? `Request failed (${res.status})`)
+  }
+  return res.json()
+}
+
+export function fetchRouteSpecies(
+  start: LatLng,
+  end: LatLng,
+  mode: TravelMode,
+): Promise<RouteSpeciesResponse> {
+  return postJson('/api/route-species', {
+    start_lat: start.lat,
+    start_lng: start.lng,
+    end_lat: end.lat,
+    end_lng: end.lng,
+    mode,
+  })
+}
+
+export function queryRouteSpecies(
+  start: LatLng,
+  end: LatLng,
+  mode: TravelMode,
+  query: string,
+): Promise<QuerySpeciesResponse> {
+  return postJson('/api/query-species', {
+    start_lat: start.lat,
+    start_lng: start.lng,
+    end_lat: end.lat,
+    end_lng: end.lng,
+    mode,
+    query,
+  })
+}
+
+export { ApiError }

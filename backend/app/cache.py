@@ -22,3 +22,4 @@ class TTLCache:
 
 
 route_species_cache = TTLCache(ttl_seconds=3600)
+nl_query_cache = TTLCache(ttl_seconds=3600)

@@ -1,3 +1,6 @@
+import json
+import re
+
 import httpx
 
 from app.config import settings
@@ -9,9 +12,34 @@ PROFILE_MAP = {
     "cycling": "cycling-regular",
 }
 
+# ORS coordinates are 0-indexed [start, end] - matches the order we send.
+_COORDINATE_LABELS = {"0": "start", "1": "end"}
+
 
 class RouteError(Exception):
     pass
+
+
+def _friendly_routing_error(body_text: str) -> str:
+    try:
+        error = json.loads(body_text).get("error", {})
+    except (json.JSONDecodeError, AttributeError):
+        return "We couldn't calculate a route between those points. Please try different locations."
+
+    code = error.get("code")
+    message = error.get("message", "")
+
+    if code == 2010:
+        match = re.search(r"coordinate (\d+)", message)
+        label = _COORDINATE_LABELS.get(match.group(1)) if match else None
+        point_desc = f"your {label} point" if label else "one of your points"
+        return (
+            f"We couldn't find a walkable or bikeable path near {point_desc}. "
+            "Try clicking somewhere closer to an actual road, trail, or path "
+            "(not water, a building, or open field)."
+        )
+
+    return "We couldn't calculate a route between those points. Please try different locations."
 
 
 async def get_route(
@@ -32,7 +60,7 @@ async def get_route(
         resp = await client.post(url, json=body, headers=headers)
 
     if resp.status_code != 200:
-        raise RouteError(f"ORS request failed ({resp.status_code}): {resp.text[:300]}")
+        raise RouteError(_friendly_routing_error(resp.text))
 
     data = resp.json()
     feature = data["features"][0]

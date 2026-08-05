@@ -11,3 +11,7 @@ class RouteSpeciesRequest(BaseModel):
     sample_interval_m: float = 750
     d1: str | None = None  # YYYY-MM-DD, inclusive start of observation window
     d2: str | None = None  # YYYY-MM-DD, inclusive end of observation window
+
+
+class QuerySpeciesRequest(RouteSpeciesRequest):
+    query: str
