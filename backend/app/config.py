@@ -9,7 +9,12 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     inaturalist_user_agent: str = "wildlife-trail-explorer/0.1 (dev)"
 
-    cors_origins: list[str] = ["http://localhost:5173"]
+    # Comma-separated, not JSON - so it can be typed directly into a host's env var dashboard.
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     # Matches eBird's own ~30-day cap, so "recent" means the same thing across all three sources.
     default_recent_window_days: int = 30
