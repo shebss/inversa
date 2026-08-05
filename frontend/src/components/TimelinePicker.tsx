@@ -6,18 +6,40 @@ interface Props {
 }
 
 const WINDOW_DAYS = 30
-const MAX_MONTHS_BACK = 120 // 10 years
 const DEBOUNCE_MS = 400
+
+// Earliest reachable month. Anchored to a real calendar date (not a fixed
+// months-back count) so it stays pinned to January 2020 as time passes,
+// rather than drifting forward every year. Checked empirically against
+// this app's actual data sources: iNaturalist had ~5 observations for a
+// test area in August 2015 vs. ~260 in August 2020, and GBIF showed the
+// same gap (315 vs. 3,750) - 2015 is too sparse to be a meaningful anchor.
+const EARLIEST_YEAR = 2020
+const EARLIEST_MONTH_INDEX = 0 // January
+
+function monthsBetween(from: Date, to: Date): number {
+  return (
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+    (to.getUTCMonth() - from.getUTCMonth())
+  )
+}
+
+const today = new Date()
+const MAX_MONTHS_BACK = monthsBetween(
+  new Date(Date.UTC(EARLIEST_YEAR, EARLIEST_MONTH_INDEX, 1)),
+  today,
+)
+
+function targetDate(monthsBack: number): Date {
+  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, 1))
+}
 
 // Keeps every historical window the same width as the "now" view (30 days)
 // so species-mix comparisons across time are apples-to-apples, rather than
 // an artifact of one window being wider than another.
 function monthsBackToWindow(monthsBack: number): DateWindow | null {
   if (monthsBack === 0) return null
-  const today = new Date()
-  const start = new Date(
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, 1),
-  )
+  const start = targetDate(monthsBack)
   const end = new Date(start)
   end.setUTCDate(end.getUTCDate() + (WINDOW_DAYS - 1))
   const fmt = (d: Date) => d.toISOString().slice(0, 10)
@@ -26,12 +48,17 @@ function monthsBackToWindow(monthsBack: number): DateWindow | null {
 
 function formatLabel(monthsBack: number): string {
   if (monthsBack === 0) return 'Now'
-  if (monthsBack < 12) return `${monthsBack} month${monthsBack === 1 ? '' : 's'} ago`
-  const years = Math.floor(monthsBack / 12)
-  const remainder = monthsBack % 12
-  const yearsPart = `${years} year${years === 1 ? '' : 's'}`
-  return remainder === 0 ? `${yearsPart} ago` : `${yearsPart} ${remainder}mo ago`
+  return targetDate(monthsBack).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 }
+
+// Yearly tick marks from "Now" back to the earliest reachable month.
+const TICKS = Array.from({ length: Math.floor(MAX_MONTHS_BACK / 12) + 1 }, (_, i) => i * 12).concat(
+  MAX_MONTHS_BACK,
+)
 
 export default function TimelinePicker({ onChange }: Props) {
   const [monthsBack, setMonthsBack] = useState(0)
@@ -61,14 +88,11 @@ export default function TimelinePicker({ onChange }: Props) {
         className="timeline-slider"
       />
       <datalist id="timeline-ticks">
-        <option value="0" label="Now" />
-        <option value="24" label="2y" />
-        <option value="48" label="4y" />
-        <option value="72" label="6y" />
-        <option value="96" label="8y" />
-        <option value="120" label="10y" />
+        {TICKS.map((tick) => (
+          <option key={tick} value={tick} />
+        ))}
       </datalist>
-      <span className="timeline-range-label">10y ago</span>
+      <span className="timeline-range-label">{EARLIEST_YEAR}</span>
     </div>
   )
 }
