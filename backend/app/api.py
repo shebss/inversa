@@ -221,17 +221,26 @@ async def route_species(req: RouteSpeciesRequest):
     route, sample_points = await _get_route_and_samples(req)
     current = await _fetch_species_for_window(req, route, sample_points, d1, d2)
 
-    baseline_d1, baseline_d2 = _shift_window_back_one_year(d1, d2)
-    baseline = await _fetch_species_for_window(req, route, sample_points, baseline_d1, baseline_d2)
-    previously_seen = _compute_previously_seen(current["species"], baseline["species"])
+    today = date.today()
+    now_d1 = (today - timedelta(days=settings.default_recent_window_days)).isoformat()
+    now_d2 = today.isoformat()
 
-    species = current["species"]
-    is_current_window = d2 == date.today().isoformat()
-    if not is_current_window:
-        now_d1 = (date.today() - timedelta(days=settings.default_recent_window_days)).isoformat()
-        now_d2 = date.today().isoformat()
+    if d1 == now_d1 and d2 == now_d2:
+        now_species = current["species"]
+        species = current["species"]
+    else:
         now_data = await _fetch_species_for_window(req, route, sample_points, now_d1, now_d2)
-        species = _apply_true_last_seen(species, now_data["species"])
+        now_species = now_data["species"]
+        species = _apply_true_last_seen(current["species"], now_species)
+
+    # "Keep an eye out" always compares the real present to the same season
+    # one year earlier - independent of whatever window is being browsed via
+    # the timeline. It's an actionable "go look for this" prompt, which only
+    # makes sense relative to now, not to some past window someone is
+    # scrubbing through out of curiosity.
+    baseline_d1, baseline_d2 = _shift_window_back_one_year(now_d1, now_d2)
+    baseline = await _fetch_species_for_window(req, route, sample_points, baseline_d1, baseline_d2)
+    previously_seen = _compute_previously_seen(now_species, baseline["species"])
 
     # Build a new response dict rather than mutating `current` - it's the
     # same object cached under this window's key, and mutating it would
