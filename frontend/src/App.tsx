@@ -130,7 +130,7 @@ function App() {
               Cycling
             </label>
           </div>
-          <TimelinePicker dateWindow={dateWindow} onChange={setDateWindow} />
+          <TimelinePicker onChange={setDateWindow} />
           <MapView
             start={start}
             end={end}
