@@ -11,6 +11,7 @@ from app.config import settings
 from app.merge import merge_species
 from app.models import QuerySpeciesRequest, RouteSpeciesRequest
 from app.nl_query import normalize_query, rank_species_by_query
+from app.objective_query import apply as apply_objective, classify as classify_objective
 from app.routing import RouteError, get_route
 from app.sampling import sample_route
 from app.scoring import score_species
@@ -256,13 +257,20 @@ async def query_species(req: QuerySpeciesRequest):
     d1, d2 = _resolve_date_window(req)
     route_data = await _fetch_route_species(req, d1, d2)
 
+    # Objective queries (rarest, most recent, top N, plant/animal filters, ...) are pure
+    # sorts over fields we've already computed - answer them directly and skip the LLM call.
+    objective_match = classify_objective(req.query)
+    if objective_match is not None:
+        ranked = apply_objective(route_data["species"], objective_match)
+        return {"species": ranked, "cached": False, "answered_by": "rule"}
+
     normalized_query = normalize_query(req.query)
     route_key = _cache_key(req, d1, d2)
     nl_key = hashlib.sha256(f"{route_key}:{normalized_query}".encode()).hexdigest()
 
     cached = nl_query_cache.get(nl_key)
     if cached is not None:
-        return {"species": cached, "cached": True}
+        return {"species": cached, "cached": True, "answered_by": "llm"}
 
     try:
         ranked = await rank_species_by_query(route_data["species"], req.query)
@@ -270,4 +278,4 @@ async def query_species(req: QuerySpeciesRequest):
         raise HTTPException(status_code=502, detail=str(e))
 
     nl_query_cache.set(nl_key, ranked)
-    return {"species": ranked, "cached": False}
+    return {"species": ranked, "cached": False, "answered_by": "llm"}
