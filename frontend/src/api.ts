@@ -52,6 +52,17 @@ export interface DateWindow {
   d2: string
 }
 
+export interface HotTrail {
+  id: string
+  label: string
+  city: string
+  start_lat: number
+  start_lng: number
+  end_lat: number
+  end_lng: number
+  mode: TravelMode
+}
+
 class ApiError extends Error {
   constructor(message: string) {
     super(message)
@@ -70,6 +81,19 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     throw new ApiError(data?.detail ?? `Request failed (${res.status})`)
   }
   return res.json()
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`)
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(data?.detail ?? `Request failed (${res.status})`)
+  }
+  return res.json()
+}
+
+export function fetchHotTrails(): Promise<HotTrail[]> {
+  return getJson('/api/hot-trails')
 }
 
 export function fetchRouteSpecies(

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
+import HotTrails from './components/HotTrails'
 import LoadingDots from './components/LoadingDots'
 import MapView from './components/MapView'
 import SpeciesList from './components/SpeciesList'
@@ -12,6 +13,7 @@ import {
   fetchRouteSpecies,
   queryRouteSpecies,
   type DateWindow,
+  type HotTrail,
   type LatLng,
   type RouteSpeciesResponse,
   type Species,
@@ -143,6 +145,17 @@ function App() {
     setActiveQuery(null)
   }
 
+  const handleSelectTrail = (trail: HotTrail) => {
+    searchRequestId.current++
+    setMode(trail.mode)
+    setStart({ lat: trail.start_lat, lng: trail.start_lng })
+    setEnd({ lat: trail.end_lat, lng: trail.end_lng })
+    setRouteData(null)
+    setQueriedSpecies(null)
+    setActiveQuery(null)
+    setError(null)
+  }
+
   const handleReset = () => {
     searchRequestId.current++
     setStart(null)
@@ -229,7 +242,12 @@ function App() {
             </p>
           )}
           {error && <p className="error-banner">{error}</p>}
-          {!start && !end && <SpeciesPrompt text="Pick a start point on the map." />}
+          {!start && !end && (
+            <>
+              <SpeciesPrompt text="Pick a start point on the map." />
+              <HotTrails onSelect={handleSelectTrail} />
+            </>
+          )}
           {start && !end && <SpeciesPrompt text="Now pick an end point." />}
           {routeData && !activeQuery && routeLoadSeconds !== null && (
             <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>

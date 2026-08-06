@@ -1,8 +1,10 @@
+import { useEffect } from 'react'
 import {
   MapContainer,
   Marker,
   Polyline,
   TileLayer,
+  useMap,
   useMapEvents,
 } from 'react-leaflet'
 import L from 'leaflet'
@@ -46,6 +48,41 @@ function ClickHandler({ onMapClick }: { onMapClick: (point: LatLng) => void }) {
   return null
 }
 
+// MapContainer's center/zoom only apply on first mount - react-leaflet doesn't treat them
+// as reactive. That's invisible when points come from clicking the visible map, but a point
+// set programmatically (e.g. a hot-trail pick) can be anywhere, so the view has to be told
+// to follow explicitly.
+function FollowSelection({
+  start,
+  end,
+  routeCoordinates,
+}: {
+  start: LatLng | null
+  end: LatLng | null
+  routeCoordinates: [number, number][] | null
+}) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (routeCoordinates && routeCoordinates.length > 0) {
+      map.fitBounds(routeCoordinates, { padding: [40, 40] })
+    } else if (start && end) {
+      map.fitBounds(
+        [
+          [start.lat, start.lng],
+          [end.lat, end.lng],
+        ],
+        { padding: [40, 40] },
+      )
+    } else if (start) {
+      map.setView([start.lat, start.lng], 13)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start, end, routeCoordinates])
+
+  return null
+}
+
 export default function MapView({ start, end, routeCoordinates, onMapClick }: Props) {
   return (
     <MapContainer
@@ -61,6 +98,7 @@ export default function MapView({ start, end, routeCoordinates, onMapClick }: Pr
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <ClickHandler onMapClick={onMapClick} />
+      <FollowSelection start={start} end={end} routeCoordinates={routeCoordinates} />
       {start && <Marker position={[start.lat, start.lng]} icon={markerIcon2xInstance} />}
       {end && <Marker position={[end.lat, end.lng]} icon={markerIcon2xInstance} />}
       {routeCoordinates && <Polyline positions={routeCoordinates} color="#2563eb" weight={4} />}
