@@ -1,4 +1,5 @@
 import type { Species, SpeciesCategory } from '../api'
+import LoadingDots from './LoadingDots'
 import SpeciesGroup from './SpeciesGroup'
 
 interface Props {
@@ -16,7 +17,11 @@ const CATEGORY_ORDER: { key: SpeciesCategory; label: string }[] = [
 
 export default function SpeciesList({ species, loading }: Props) {
   if (loading) {
-    return <p className="species-list-status">Loading species...</p>
+    return (
+      <p className="species-list-status">
+        <LoadingDots label="Loading species" />
+      </p>
+    )
   }
 
   if (species.length === 0) {
