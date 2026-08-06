@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
+import LoadingDots from './components/LoadingDots'
 import MapView from './components/MapView'
 import SpeciesList from './components/SpeciesList'
 import PreviouslySeen from './components/PreviouslySeen'
@@ -175,7 +176,12 @@ function App() {
             onClear={handleClearSearch}
             active={activeQuery !== null}
           />
-          {activeQuery && (
+          {loadingQuery && (
+            <p className="species-list-status search-loading">
+              <LoadingDots label="Searching" />
+            </p>
+          )}
+          {!loadingQuery && activeQuery && (
             <p className="active-query">
               Showing results for "{activeQuery}"
               {queryLoadSeconds !== null && ` (answered in ${queryLoadSeconds.toFixed(1)}s)`}
@@ -188,9 +194,7 @@ function App() {
             <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>
           )}
           {routeData && !activeQuery && <PreviouslySeen species={routeData.previously_seen} />}
-          {(start && end) && (
-            <SpeciesList species={displayedSpecies} loading={loadingRoute || loadingQuery} />
-          )}
+          {(start && end) && <SpeciesList species={displayedSpecies} loading={loadingRoute} />}
         </div>
       </div>
     </div>
