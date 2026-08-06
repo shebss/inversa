@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from app import db
+from app import city_store, db
 from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.hot_trails import HOT_TRAILS
 from app.config import settings
@@ -125,6 +125,19 @@ async def _get_route_and_samples(req: RouteSpeciesRequest) -> tuple[dict, list]:
     return route, sample_points
 
 
+async def _fetch_gbif_for_point(
+    client: httpx.AsyncClient, point: tuple[float, float], radius_km: float, d1: str, d2: str
+) -> list[dict]:
+    """Substitutes a live GBIF call with a city_observations query when the point falls
+    inside a backfilled city (currently just Montreal - see city_store.py). Same record
+    shape either way, so the rest of the pipeline (dedupe/merge/score) doesn't need to know
+    which path served it."""
+    city = city_store.city_for_point(point[0], point[1])
+    if city and await city_store.has_city_data(city):
+        return await city_store.query_near(city, point[0], point[1], radius_km, d1, d2)
+    return await fetch_gbif(client, point, radius_km, d1, d2)
+
+
 async def _fetch_species_for_window(
     req: RouteSpeciesRequest, route: dict, sample_points: list, d1: str, d2: str
 ) -> dict:
@@ -152,7 +165,7 @@ async def _fetch_species_for_window(
         tasks = []
         for point in sample_points:
             tasks.append(fetch_inaturalist(client, point, req.radius_km, d1, d2))
-            tasks.append(fetch_gbif(client, point, req.radius_km, d1, d2))
+            tasks.append(_fetch_gbif_for_point(client, point, req.radius_km, d1, d2))
             if is_current_window:
                 tasks.append(fetch_ebird(client, point, req.radius_km))
 
