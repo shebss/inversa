@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import './App.css'
 import MapView from './components/MapView'
@@ -32,10 +32,12 @@ function App() {
   const [error, setError] = useState<string | null>(null)
   const [routeLoadSeconds, setRouteLoadSeconds] = useState<number | null>(null)
   const [queryLoadSeconds, setQueryLoadSeconds] = useState<number | null>(null)
+  const searchRequestId = useRef(0)
 
   const handleMapClick = (point: LatLng) => {
     if (start && end) {
       // A third click after both points are set starts a fresh selection.
+      searchRequestId.current++
       setStart(point)
       setEnd(null)
       setRouteData(null)
@@ -55,6 +57,7 @@ function App() {
     if (!start || !end) return
 
     let cancelled = false
+    searchRequestId.current++
     setLoadingRoute(true)
     setError(null)
     setQueriedSpecies(null)
@@ -87,6 +90,7 @@ function App() {
 
   const handleSearch = (query: string) => {
     if (!start || !end) return
+    const requestId = ++searchRequestId.current
     setLoadingQuery(true)
     setError(null)
     setQueryLoadSeconds(null)
@@ -94,17 +98,24 @@ function App() {
 
     queryRouteSpecies(start, end, mode, query, dateWindow)
       .then((data) => {
+        // Discard if a newer search has been submitted since this one started -
+        // an in-flight query has no `cancelled`-style guard otherwise.
+        if (requestId !== searchRequestId.current) return
         setQueriedSpecies(data.species)
         setActiveQuery(query)
         setQueryLoadSeconds((performance.now() - startedAt) / 1000)
       })
       .catch((err) => {
+        if (requestId !== searchRequestId.current) return
         setError(err instanceof ApiError ? err.message : 'Query failed.')
       })
-      .finally(() => setLoadingQuery(false))
+      .finally(() => {
+        if (requestId === searchRequestId.current) setLoadingQuery(false)
+      })
   }
 
   const handleClearSearch = () => {
+    searchRequestId.current++
     setQueriedSpecies(null)
     setActiveQuery(null)
   }
@@ -160,7 +171,7 @@ function App() {
 
         <div className="species-panel">
           <SearchBar
-            disabled={!routeData || loadingRoute}
+            disabled={!routeData || loadingRoute || loadingQuery}
             onSearch={handleSearch}
             onClear={handleClearSearch}
             active={activeQuery !== null}
