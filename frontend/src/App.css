@@ -322,3 +322,37 @@
   background: var(--code-bg);
   color: var(--text-h);
 }
+
+@media (max-width: 768px) {
+  .app-header {
+    padding: 16px 16px 8px;
+  }
+
+  .app-body {
+    flex-direction: column;
+  }
+
+  .map-panel {
+    flex: none;
+    height: 42vh;
+    min-height: 260px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .species-panel {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .timeline-picker {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .timeline-label {
+    width: auto;
+    flex: 1 1 100%;
+  }
+}
