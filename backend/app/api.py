@@ -34,18 +34,23 @@ def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
 
 
 def _shift_window_to_year(d1: str, d2: str, year: int) -> tuple[str, str]:
-    """Same calendar window, moved to a different year - keeps comparisons same-season."""
+    """Same calendar window, moved to a different year - keeps comparisons same-season.
+
+    Shifts both dates by the same year offset (anchored on d2) rather than pinning both
+    to `year` independently - a window spanning New Year's (d1 in the prior calendar year)
+    would otherwise land d1 after d2 in the shifted window, an invalid inverted range.
+    """
+    d1_date, d2_date = date.fromisoformat(d1), date.fromisoformat(d2)
+    year_offset = year - d2_date.year
 
     def _shift(d: date) -> date:
+        target_year = d.year + year_offset
         try:
-            return d.replace(year=year)
+            return d.replace(year=target_year)
         except ValueError:
-            return d.replace(year=year, day=28)
+            return d.replace(year=target_year, day=28)
 
-    return (
-        _shift(date.fromisoformat(d1)).isoformat(),
-        _shift(date.fromisoformat(d2)).isoformat(),
-    )
+    return (_shift(d1_date).isoformat(), _shift(d2_date).isoformat())
 
 
 def _route_cache_key(req: RouteSpeciesRequest) -> str:
