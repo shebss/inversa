@@ -164,7 +164,6 @@ function App() {
               {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
               {Math.round(routeData.route.duration_s / 60)} min &middot; data from{' '}
               {routeData.date_window.d1} to {routeData.date_window.d2}
-              {routeLoadSeconds !== null && <> &middot; loaded in {routeLoadSeconds.toFixed(1)}s</>}
             </p>
           )}
         </div>
@@ -185,6 +184,9 @@ function App() {
           {error && <p className="error-banner">{error}</p>}
           {!start && !end && <p className="species-list-status">Pick a start point on the map.</p>}
           {start && !end && <p className="species-list-status">Now pick an end point.</p>}
+          {routeData && !activeQuery && routeLoadSeconds !== null && (
+            <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>
+          )}
           {routeData && !activeQuery && <PreviouslySeen species={routeData.previously_seen} />}
           {(start && end) && (
             <SpeciesList species={displayedSpecies} loading={loadingRoute || loadingQuery} />
