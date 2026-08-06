@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-06T00:00:00Z",
+  "title": "Design System: Wildlife Trail Explorer",
+  "extensions": {
+    "colorMeta": {
+      "field-sage": {
+        "role": "primary",
+        "displayName": "Field Sage",
+        "canonical": "#8eb19d",
+        "tonalRamp": ["#1f2e26", "#334d3f", "#476b58", "#5c8a71", "#75a38b", "#8eb49f", "#b3ccbe", "#e0ebe5"]
+      },
+      "moss-deep": {
+        "role": "primary",
+        "displayName": "Moss Deep",
+        "canonical": "#4f7a64",
+        "tonalRamp": ["#1e2e26", "#324d3f", "#476c59", "#5b8b72", "#74a48b", "#8db4a0", "#b2cdbf", "#e0ebe5"]
+      },
+      "amber-flag": {
+        "role": "secondary",
+        "displayName": "Amber Flag",
+        "canonical": "#d97706",
+        "tonalRamp": ["#4a2902", "#7c4503", "#ae6105", "#df7c06", "#f99620", "#faa847", "#fcc483", "#fee8cd"]
+      },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#ffffff" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#08060d" },
+      "slate": { "role": "neutral", "displayName": "Slate", "canonical": "#6b6375" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e4e7" },
+      "parchment": { "role": "neutral", "displayName": "Parchment", "canonical": "#f4f3ec" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The single page h1 only." },
+      "body": { "displayName": "Body", "purpose": "All running text, labels, and species metadata." },
+      "label": { "displayName": "Label/Mono", "purpose": "Inline code and monospace badges." }
+    },
+    "shadows": [],
+    "breakpoints": [
+      { "name": "type-scale", "value": "1024px" },
+      { "name": "stack", "value": "768px" },
+      { "name": "display-shrink", "value": "480px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action per view (e.g. the \"Ask\" search button).",
+      "html": "<button class=\"ds-btn-primary\">Ask</button>",
+      "css": ".ds-btn-primary { background: #4f7a64; color: #ffffff; padding: 8px 14px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ghost/outline button for lower-emphasis actions (\"Start over\", \"Clear\").",
+      "html": "<button class=\"ds-btn-secondary\">Start over</button>",
+      "css": ".ds-btn-secondary { background: none; color: #6b6375; border: 1px solid #e5e4e7; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; transition: color 0.15s ease, border-color 0.15s ease; } .ds-btn-secondary:hover { color: #08060d; border-color: #6b6375; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Search bar text input; truncates long placeholder text with an ellipsis.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Try ‘goofiest animal’ or ‘rarest bird’\" />",
+      "css": ".ds-input { background: #ffffff; color: #08060d; border: 1px solid #e5e4e7; border-radius: 6px; padding: 8px 10px; min-width: 0; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Species Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One observed species: thumbnail, common/scientific name, and metadata chips.",
+      "html": "<div class=\"ds-card\"><img class=\"ds-card-photo\" src=\"\" alt=\"\" /><div class=\"ds-card-body\"><div class=\"ds-card-title\">Common Name <em class=\"ds-card-sci\">Scientific name</em></div><div class=\"ds-card-meta\"><span class=\"ds-chip\">iNaturalist</span></div></div></div>",
+      "css": ".ds-card { display: flex; gap: 10px; padding: 10px; border: 1px solid #e5e4e7; border-radius: 8px; background: #ffffff; } .ds-card-photo { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; flex-shrink: 0; } .ds-card-title { font-weight: 600; color: #08060d; } .ds-card-sci { font-style: italic; font-size: 13px; color: #6b6375; margin-left: 8px; } .ds-card-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; font-size: 12px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Source-attribution or inline stat badge.",
+      "html": "<span class=\"ds-chip\">GBIF</span>",
+      "css": ".ds-chip { padding: 1px 6px; border-radius: 4px; background: #f4f3ec; color: #08060d; font-size: 12px; }"
+    },
+    {
+      "name": "Seasonal Callout",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The \"Keep an eye out\" amber-tinted disclosure section for seasonally-expected species not yet seen this year. Amber is reserved exclusively for this meaning.",
+      "html": "<div class=\"ds-callout\"><button class=\"ds-callout-header\"><span class=\"ds-callout-chevron\">›</span><span class=\"ds-callout-heading\">Keep an eye out <span class=\"ds-callout-count\">(3)</span></span></button></div>",
+      "css": ".ds-callout { margin: 12px 16px; border-radius: 8px; background: rgba(217, 119, 6, 0.08); border: 1px solid rgba(217, 119, 6, 0.3); overflow: hidden; } .ds-callout-header { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 12px; border: none; background: none; text-align: left; cursor: pointer; } .ds-callout-chevron { font-size: 11px; color: #b45309; transition: transform 0.15s ease; } .ds-callout-chevron.open { transform: rotate(90deg); } .ds-callout-heading { font-size: 15px; font-weight: 600; color: #b45309; } .ds-callout-count { font-weight: 400; color: #6b6375; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Field Notebook",
+    "overview": "This is a tool for recording and reading observations, not a marketing surface — it reads like a well-kept field notebook rather than a product dashboard. Every visual choice serves legibility and trust: plain hairline borders instead of shadows, one deliberate accent color instead of a palette, and honest instrumentation (load times, source attribution) instead of decoration. The system is flat and utilitarian by design — restraint is the aesthetic, not an absence of one.\n\nColor is used the way a ranger would use a highlighter: rarely, and only to mark the one thing that matters right now. Moss-deep green marks the single primary action (the \"Ask\" button); field-sage marks smaller interactive touches (the timeline slider); amber is reserved exclusively for the seasonal \"Keep an eye out\" callout, so it always means the same thing wherever it appears. Everything else stays neutral: ink-black headings, slate-gray body text, parchment-tinted chips for metadata.\n\nExplicitly rejected: gamified or playful treatments (no achievement-badge styling, no cartoon iconography, no celebratory motion), and glossy corporate-SaaS polish (no gradient hero treatments, no stock imagery, no dashboard sheen).",
+    "keyCharacteristics": [
+      "Flat surfaces, zero shadows — depth comes from 1px hairline borders and tonal background tints only.",
+      "One accent color family (sage/moss green) used sparingly; amber is a completely separate, single-purpose semantic color for seasonal alerts.",
+      "Generous, readable type at rest (18px/145% body) with a large, confident display size (56px) reserved for the page's single h1.",
+      "Every async state has honest, specific feedback: animated loading dots, measured load times, explicit error text."
+    ],
+    "rules": [
+      { "name": "The Rare Accent Rule", "body": "The moss/sage accent appears on at most one or two small elements per view — the primary action button and the range-slider thumb. It is never used for large fills, backgrounds, or decoration.", "section": "colors" },
+      { "name": "The One-Meaning Amber Rule", "body": "Amber is reserved exclusively for the seasonal \"previously seen\" callout. It must never be reused for a different meaning elsewhere in the app.", "section": "colors" },
+      { "name": "The Proportional Tracking Rule", "body": "Letter-spacing on display type is defined in em, not px, so it scales correctly across the responsive font-size steps instead of crushing at small sizes.", "section": "typography" },
+      { "name": "The No-Lift Rule", "body": "Nothing elevates. If an element needs to stand apart, give it a hairline border or a tonal background tint — never a shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Moss Deep as a solid fill only for the single primary action in a view; everything else stays neutral or amber (if it's genuinely the seasonal callout).",
+      "Do define letter-spacing on display type in em so it scales with the responsive font-size steps.",
+      "Do convey grouping and depth with a 1px hairline border or tonal tint, never a shadow.",
+      "Do give every async state an honest, specific status message rather than a silent gap."
+    ],
+    "donts": [
+      "Don't introduce a second solid-fill accent color, a shadow, or a gradient — none exist in the system today.",
+      "Don't reuse amber for anything other than the seasonal \"previously seen\" callout.",
+      "Don't add playful/gamified treatments or glossy corporate-SaaS polish — both were explicitly rejected as anti-references for this system."
+    ]
+  }
+}

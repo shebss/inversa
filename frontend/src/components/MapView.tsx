@@ -20,7 +20,7 @@ const markerIcon2xInstance = L.icon({
   iconAnchor: [12, 41],
 })
 
-const SF_CENTER: [number, number] = [37.7749, -122.4194]
+const EVERGLADES_CENTER: [number, number] = [25.2866, -80.8987]
 
 // Roughly CONUS + Alaska + Canada, where citizen-science coverage is densest.
 const US_CANADA_BOUNDS: [[number, number], [number, number]] = [
@@ -49,7 +49,7 @@ function ClickHandler({ onMapClick }: { onMapClick: (point: LatLng) => void }) {
 export default function MapView({ start, end, routeCoordinates, onMapClick }: Props) {
   return (
     <MapContainer
-      center={SF_CENTER}
+      center={EVERGLADES_CENTER}
       zoom={13}
       minZoom={3}
       maxBounds={US_CANADA_BOUNDS}

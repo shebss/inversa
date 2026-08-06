@@ -18,6 +18,28 @@ import {
   type TravelMode,
 } from './api'
 
+function SpeciesPrompt({ text }: { text: string }) {
+  return (
+    <div className="species-prompt">
+      <svg
+        className="species-prompt-icon"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 21s-7-7.58-7-12a7 7 0 0 1 14 0c0 4.42-7 12-7 12Z" />
+        <circle cx="12" cy="9" r="2.5" />
+      </svg>
+      <p className="species-prompt-text">{text}</p>
+    </div>
+  )
+}
+
 function App() {
   const [start, setStart] = useState<LatLng | null>(null)
   const [end, setEnd] = useState<LatLng | null>(null)
@@ -135,6 +157,7 @@ function App() {
 
   return (
     <div className="app">
+
       <header className="app-header">
         <h1>Wildlife Trail Explorer</h1>
         <p className="app-subtitle">
@@ -142,6 +165,7 @@ function App() {
           will show up on the right.
         </p>
       </header>
+
 
       <div className="app-body">
         <div className="map-panel">
@@ -205,8 +229,8 @@ function App() {
             </p>
           )}
           {error && <p className="error-banner">{error}</p>}
-          {!start && !end && <p className="species-list-status">Pick a start point on the map.</p>}
-          {start && !end && <p className="species-list-status">Now pick an end point.</p>}
+          {!start && !end && <SpeciesPrompt text="Pick a start point on the map." />}
+          {start && !end && <SpeciesPrompt text="Now pick an end point." />}
           {routeData && !activeQuery && routeLoadSeconds !== null && (
             <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>
           )}
