@@ -37,10 +37,18 @@
 
 .mode-toggle {
   display: flex;
-  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
   text-align: left;
+}
+
+.mode-toggle-options {
+  display: flex;
+  gap: 16px;
 }
 
 .mode-toggle label {
@@ -48,6 +56,22 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
+}
+
+.reset-button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.reset-button:hover {
+  color: var(--text-h);
+  border-color: var(--text);
 }
 
 .timeline-picker {
@@ -109,21 +133,24 @@
 
 .search-bar input {
   flex: 1;
+  min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
   background: var(--bg);
   color: var(--text-h);
+  text-overflow: ellipsis;
 }
 
 .search-bar button {
   padding: 8px 14px;
   border-radius: 6px;
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent);
+  border: 1px solid transparent;
+  background: var(--accent-solid);
+  color: var(--bg);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 

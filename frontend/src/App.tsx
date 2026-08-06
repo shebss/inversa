@@ -121,6 +121,16 @@ function App() {
     setActiveQuery(null)
   }
 
+  const handleReset = () => {
+    searchRequestId.current++
+    setStart(null)
+    setEnd(null)
+    setRouteData(null)
+    setQueriedSpecies(null)
+    setActiveQuery(null)
+    setError(null)
+  }
+
   const displayedSpecies = queriedSpecies ?? routeData?.species ?? []
 
   return (
@@ -136,22 +146,29 @@ function App() {
       <div className="app-body">
         <div className="map-panel">
           <div className="mode-toggle">
-            <label>
-              <input
-                type="radio"
-                checked={mode === 'walking'}
-                onChange={() => setMode('walking')}
-              />
-              Walking
-            </label>
-            <label>
-              <input
-                type="radio"
-                checked={mode === 'cycling'}
-                onChange={() => setMode('cycling')}
-              />
-              Cycling
-            </label>
+            <div className="mode-toggle-options">
+              <label>
+                <input
+                  type="radio"
+                  checked={mode === 'walking'}
+                  onChange={() => setMode('walking')}
+                />
+                Walking
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  checked={mode === 'cycling'}
+                  onChange={() => setMode('cycling')}
+                />
+                Cycling
+              </label>
+            </div>
+            {start && (
+              <button type="button" className="reset-button" onClick={handleReset}>
+                Start over
+              </button>
+            )}
           </div>
           <TimelinePicker onChange={setDateWindow} />
           <MapView

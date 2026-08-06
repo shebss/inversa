@@ -26,7 +26,7 @@ export default function SearchBar({ disabled, onSearch, onClear, active }: Props
     <form className="search-bar" onSubmit={handleSubmit}>
       <input
         type="text"
-        placeholder={disabled ? 'Pick a start and end point on the map first' : 'Try "goofiest animal" or "rarest bird"'}
+        placeholder={disabled ? 'Pick start and end points first' : 'Try "goofiest animal" or "rarest bird"'}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         disabled={disabled}
