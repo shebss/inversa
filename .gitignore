@@ -20,3 +20,6 @@ frontend/.env
 
 # local Claude Code settings
 .claude/settings.local.json
+
+# per-developer Impeccable settings
+.impeccable/config.local.json
