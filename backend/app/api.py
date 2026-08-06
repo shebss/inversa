@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+from dataclasses import asdict
 from datetime import date, timedelta
 
 import httpx
@@ -8,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app import db
 from app.cache import nl_query_cache, route_cache, route_species_cache
+from app.hot_trails import HOT_TRAILS
 from app.config import settings
 from app.merge import merge_species
 from app.models import QuerySpeciesRequest, RouteSpeciesRequest
@@ -24,6 +26,11 @@ from app.sources.inaturalist import fetch_inaturalist
 router = APIRouter()
 
 SOURCE_ORDER = ["inaturalist", "gbif", "ebird"]
+
+
+@router.get("/api/hot-trails")
+def hot_trails():
+    return [asdict(t) for t in HOT_TRAILS]
 
 
 def _resolve_date_window(req: RouteSpeciesRequest) -> tuple[str, str]:
