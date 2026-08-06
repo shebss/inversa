@@ -9,6 +9,15 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     inaturalist_user_agent: str = "wildlife-trail-explorer/0.1 (dev)"
 
+    # Postgres connection string. Empty means "no persistence" - db.py no-ops in that case,
+    # so local dev works without provisioning a database.
+    database_url: str = ""
+
+    # How long a DB-cached response for the *current* (live) window stays trustworthy before
+    # a fresh live fetch is required. Past/baseline windows never expire once cached - history
+    # doesn't change. Matches the in-memory TTLCache's ttl in cache.py.
+    cache_ttl_seconds: int = 3600
+
     # Comma-separated, not JSON - so it can be typed directly into a host's env var dashboard.
     cors_origins: str = "http://localhost:5173"
 

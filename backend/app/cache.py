@@ -1,6 +1,8 @@
 import time
 from typing import Any
 
+from app.config import settings
+
 
 class TTLCache:
     def __init__(self, ttl_seconds: float = 3600):
@@ -21,8 +23,8 @@ class TTLCache:
         self._store[key] = (time.time() + self._ttl, value)
 
 
-route_species_cache = TTLCache(ttl_seconds=3600)
-nl_query_cache = TTLCache(ttl_seconds=3600)
+route_species_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
+nl_query_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 # Keyed only by (start, end, mode, sample_interval) - route geometry doesn't
 # depend on date window, so this avoids re-hitting ORS when only the window changes.
-route_cache = TTLCache(ttl_seconds=3600)
+route_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)

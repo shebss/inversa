@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
+from app import db
 from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.config import settings
 from app.merge import merge_species
@@ -130,6 +131,16 @@ async def _fetch_species_for_window(
     # for the current window - otherwise it'd mislabel today's sightings as historical.
     is_current_window = d2 == date.today().isoformat()
 
+    # Second tier beneath the in-memory cache (see db.py) - past windows are permanent
+    # once fetched, since history doesn't change, so any DB hit for them is trusted. The
+    # current window still needs freshness, so only trust a recent DB hit for it.
+    db_hit = await db.get_cached_response(cache_key)
+    if db_hit is not None:
+        db_response, fetched_at = db_hit
+        if not (is_current_window and db.is_stale(fetched_at)):
+            route_species_cache.set(cache_key, db_response)
+            return db_response
+
     async with httpx.AsyncClient(timeout=15) as client:
         tasks = []
         for point in sample_points:
@@ -170,6 +181,7 @@ async def _fetch_species_for_window(
     }
 
     route_species_cache.set(cache_key, response)
+    await db.set_cached_response(cache_key, response)
     return response
 
 
