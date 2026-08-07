@@ -1,3 +1,9 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 :root {
   --text: rgba(28, 51, 46, 0.6);
   --text-h: #1c332e;
