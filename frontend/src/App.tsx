@@ -232,7 +232,9 @@ function App() {
             onClear={handleClearSearch}
             active={activeQuery !== null}
           />
-          <TimelinePicker key={start ? `${start.lat},${start.lng}` : 'initial'} onChange={setDateWindow} />
+          {routeData && (
+            <TimelinePicker key={start ? `${start.lat},${start.lng}` : 'initial'} onChange={setDateWindow} />
+          )}
           {loadingQuery && (
             <p className="species-list-status search-loading">
               <LoadingDots label="Searching" />
