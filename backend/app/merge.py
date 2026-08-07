@@ -40,7 +40,9 @@ def merge_species(observations: dict[str, list[dict]]) -> list[dict]:
                 groups[key] = group
 
             group["sources"].add(source)
-            group["observation_count"] += 1
+            # City-store rows arrive pre-aggregated (see city_store.query_near) and carry
+            # their own count; a live per-sighting record has none, so it's worth exactly 1.
+            group["observation_count"] += obs.get("observation_count", 1)
 
             if obs.get("common_name") and not group["common_name"]:
                 group["common_name"] = obs["common_name"]

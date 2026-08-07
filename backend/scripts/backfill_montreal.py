@@ -1,5 +1,5 @@
 """One-off admin script - not part of the running app. Run manually to (re)populate
-city_observations for Montreal:
+city_species_stats for Montreal:
 
     cd backend && source .venv/Scripts/activate && python -m scripts.backfill_montreal
 
@@ -55,7 +55,7 @@ async def main() -> None:
 
     print(
         f"Done - {gbif_inserted} GBIF + {inat_inserted} iNaturalist records "
-        "upserted into city_observations."
+        "upserted into city_species_stats."
     )
 
     await db.close_pool()

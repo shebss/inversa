@@ -14,7 +14,7 @@ async def fetch_gbif(
     radius_km: float,
     d1: str | None = None,
     d2: str | None = None,
-    keep_limit: int = 30,
+    keep_limit: int = 100,
 ) -> list[dict]:
     lat, lng = point
     params = {

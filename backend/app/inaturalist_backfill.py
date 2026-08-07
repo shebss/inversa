@@ -1,4 +1,4 @@
-"""One-time bulk ingestion into city_store's city_observations table, iNaturalist side -
+"""One-time bulk ingestion into city_store's city_species_stats table, iNaturalist side -
 see gbif_backfill.py for the GBIF equivalent (including why this fetches per-year rather
 than one undated bulk grab) and city_store.py for why this exists.
 

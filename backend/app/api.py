@@ -134,7 +134,7 @@ async def _fetch_or_use_city_store(
     d1: str,
     d2: str,
 ) -> list[dict]:
-    """Substitutes a live call with a city_observations query when the point falls inside a
+    """Substitutes a live call with a city_species_stats query when the point falls inside a
     backfilled city for this specific source (currently Montreal, GBIF + iNaturalist - see
     city_store.py). Same record shape either way, so the rest of the pipeline
     (dedupe/merge/score) doesn't need to know which path served it."""

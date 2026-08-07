@@ -1,4 +1,4 @@
-"""One-time bulk ingestion into city_store's city_observations table. Not wired into any
+"""One-time bulk ingestion into city_store's city_species_stats table. Not wired into any
 live request path - this is meant to be run as a standalone script (see
 scripts/backfill_montreal.py), since backfilling a city is an admin action, not something
 that should be a public, unauthenticated HTTP endpoint.

@@ -23,7 +23,7 @@ async def fetch_inaturalist(
     radius_km: float,
     d1: str | None = None,
     d2: str | None = None,
-    per_point_limit: int = 30,
+    per_point_limit: int = 100,
 ) -> list[dict]:
     lat, lng = point
     params = {
