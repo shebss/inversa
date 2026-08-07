@@ -207,13 +207,13 @@ function App() {
               </button>
             )}
           </div>
-          <TimelinePicker onChange={setDateWindow} />
           <MapView
             start={start}
             end={end}
             routeCoordinates={routeData?.route.coordinates ?? null}
             onMapClick={handleMapClick}
           />
+          <TimelinePicker onChange={setDateWindow} />
           {routeData && (
             <p className="route-stats">
               {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
