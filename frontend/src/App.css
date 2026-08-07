@@ -82,7 +82,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   font-size: 14px;
 }

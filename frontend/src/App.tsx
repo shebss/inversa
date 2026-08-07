@@ -69,6 +69,7 @@ function App() {
       setQueriedSpecies(null)
       setActiveQuery(null)
       setError(null)
+      setDateWindow(null)
       return
     }
     if (!start) {
@@ -154,6 +155,7 @@ function App() {
     setQueriedSpecies(null)
     setActiveQuery(null)
     setError(null)
+    setDateWindow(null)
   }
 
   const handleReset = () => {
@@ -164,6 +166,7 @@ function App() {
     setQueriedSpecies(null)
     setActiveQuery(null)
     setError(null)
+    setDateWindow(null)
   }
 
   const displayedSpecies = queriedSpecies ?? routeData?.species ?? []
@@ -213,7 +216,6 @@ function App() {
             routeCoordinates={routeData?.route.coordinates ?? null}
             onMapClick={handleMapClick}
           />
-          <TimelinePicker onChange={setDateWindow} />
           {routeData && (
             <p className="route-stats">
               {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
@@ -230,6 +232,7 @@ function App() {
             onClear={handleClearSearch}
             active={activeQuery !== null}
           />
+          <TimelinePicker key={start ? `${start.lat},${start.lng}` : 'initial'} onChange={setDateWindow} />
           {loadingQuery && (
             <p className="species-list-status search-loading">
               <LoadingDots label="Searching" />
