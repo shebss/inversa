@@ -1,6 +1,8 @@
 import json
 import re
 
+import httpx
+
 from app import http_client
 from app.config import settings
 
@@ -55,7 +57,16 @@ async def get_route(
     body = {"coordinates": [[start[1], start[0]], [end[1], end[0]]]}
     headers = {"Authorization": settings.ors_api_key}
 
-    resp = await http_client.client.post(url, json=body, headers=headers)
+    try:
+        resp = await http_client.client.post(url, json=body, headers=headers)
+    except httpx.TimeoutException:
+        raise RouteError(
+            "The routing service is taking too long to respond. Please try again in a moment."
+        )
+    except httpx.HTTPError:
+        raise RouteError(
+            "We couldn't reach the routing service. Please try again in a moment."
+        )
 
     if resp.status_code != 200:
         raise RouteError(_friendly_routing_error(resp.text))
