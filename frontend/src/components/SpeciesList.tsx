@@ -36,7 +36,7 @@ export default function SpeciesList({ species, loading }: Props) {
           .filter((s) => s.category === key)
           .sort((a, b) => (a.photo_url ? 0 : 1) - (b.photo_url ? 0 : 1))
         if (group.length === 0) return null
-        return <SpeciesGroup key={key} label={label} species={group} />
+        return <SpeciesGroup key={key} label={label} species={group} defaultOpen={key === 'animal'} />
       })}
     </div>
   )

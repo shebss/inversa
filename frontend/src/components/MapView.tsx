@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  AttributionControl,
   MapContainer,
   Marker,
   Polyline,
@@ -92,11 +93,11 @@ export default function MapView({ start, end, routeCoordinates, onMapClick }: Pr
       maxBounds={US_CANADA_BOUNDS}
       maxBoundsViscosity={1.0}
       className="map-view"
+      zoomControl={false}
+      attributionControl={false}
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <AttributionControl position="bottomleft" prefix={false} />
       <ClickHandler onMapClick={onMapClick} />
       <FollowSelection start={start} end={end} routeCoordinates={routeCoordinates} />
       {start && <Marker position={[start.lat, start.lng]} icon={markerIcon2xInstance} />}

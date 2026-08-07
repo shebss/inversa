@@ -5,10 +5,11 @@ import SpeciesCard from './SpeciesCard'
 interface Props {
   label: string
   species: Species[]
+  defaultOpen?: boolean
 }
 
-export default function SpeciesGroup({ label, species }: Props) {
-  const [isOpen, setIsOpen] = useState(true)
+export default function SpeciesGroup({ label, species, defaultOpen = false }: Props) {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
 
   return (
     <section className="species-group">

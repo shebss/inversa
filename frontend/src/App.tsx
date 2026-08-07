@@ -8,6 +8,7 @@ import SpeciesList from './components/SpeciesList'
 import PreviouslySeen from './components/PreviouslySeen'
 import SearchBar from './components/SearchBar'
 import TimelinePicker from './components/TimelinePicker'
+import TrailSearch from './components/TrailSearch'
 import {
   ApiError,
   fetchRouteSpecies,
@@ -47,6 +48,7 @@ function App() {
   const [end, setEnd] = useState<LatLng | null>(null)
   const [mode, setMode] = useState<TravelMode>('walking')
   const [dateWindow, setDateWindow] = useState<DateWindow | null>(null)
+  const [panelOpen, setPanelOpen] = useState(true)
 
   const [routeData, setRouteData] = useState<RouteSpeciesResponse | null>(null)
   const [queriedSpecies, setQueriedSpecies] = useState<Species[] | null>(null)
@@ -171,96 +173,124 @@ function App() {
 
   const displayedSpecies = queriedSpecies ?? routeData?.species ?? []
 
+  const panelSubtitle = routeData
+    ? `${displayedSpecies.length} species along your route`
+    : start && end
+      ? 'Loading your route…'
+      : start
+        ? 'Now pick an end point on the map.'
+        : 'Pick a start point on the map to begin.'
+
   return (
     <div className="app">
+      <MapView
+        start={start}
+        end={end}
+        routeCoordinates={routeData?.route.coordinates ?? null}
+        onMapClick={handleMapClick}
+      />
 
-      <header className="app-header">
-        <h1>Wildlife Trail Explorer</h1>
-        <p className="app-subtitle">
-          Click two points on the map to pick a start and end — species observed along that route
-          will show up on the right.
-        </p>
-      </header>
-
-
-      <div className="app-body">
-        <div className="map-panel">
-          <div className="mode-toggle">
-            <div className="mode-toggle-options">
-              <label>
-                <input
-                  type="radio"
-                  checked={mode === 'walking'}
-                  onChange={() => setMode('walking')}
-                />
-                Walking
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  checked={mode === 'cycling'}
-                  onChange={() => setMode('cycling')}
-                />
-                Cycling
-              </label>
-            </div>
-            {start && (
-              <button type="button" className="reset-button" onClick={handleReset}>
-                Start over
-              </button>
-            )}
-          </div>
-          <MapView
-            start={start}
-            end={end}
-            routeCoordinates={routeData?.route.coordinates ?? null}
-            onMapClick={handleMapClick}
-          />
-          {routeData && (
-            <p className="route-stats">
-              {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
-              {Math.round(routeData.route.duration_s / 60)} min &middot; data from{' '}
-              {routeData.date_window.d1} to {routeData.date_window.d2}
-            </p>
-          )}
+      <div className="top-bar">
+        <div className="brand-pill">
+          <span className="brand-dot">
+            <span />
+          </span>
+          <span className="brand-name">spoor</span>
         </div>
-
-        <div className="species-panel">
-          <SearchBar
-            disabled={!routeData || loadingRoute || loadingQuery}
-            onSearch={handleSearch}
-            onClear={handleClearSearch}
-            active={activeQuery !== null}
-          />
-          {routeData && (
-            <TimelinePicker key={start ? `${start.lat},${start.lng}` : 'initial'} onChange={setDateWindow} />
-          )}
-          {loadingQuery && (
-            <p className="species-list-status search-loading">
-              <LoadingDots label="Searching" />
-            </p>
-          )}
-          {!loadingQuery && activeQuery && (
-            <p className="active-query">
-              Showing results for "{activeQuery}"
-              {queryLoadSeconds !== null && ` (answered in ${queryLoadSeconds.toFixed(1)}s)`}
-            </p>
-          )}
-          {error && <p className="error-banner">{error}</p>}
-          {!start && !end && (
-            <>
-              <SpeciesPrompt text="Pick a start point on the map." />
-              <HotTrails onSelect={handleSelectTrail} />
-            </>
-          )}
-          {start && !end && <SpeciesPrompt text="Now pick an end point." />}
-          {routeData && !activeQuery && routeLoadSeconds !== null && (
-            <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>
-          )}
-          {routeData && !activeQuery && <PreviouslySeen species={routeData.previously_seen} />}
-          {(start && end) && <SpeciesList species={displayedSpecies} loading={loadingRoute} />}
+        <TrailSearch onSelect={handleSelectTrail} />
+        <div className="mode-pill">
+          <button
+            type="button"
+            className={mode === 'walking' ? 'active' : ''}
+            onClick={() => setMode('walking')}
+          >
+            Walking
+          </button>
+          <button
+            type="button"
+            className={mode === 'cycling' ? 'active' : ''}
+            onClick={() => setMode('cycling')}
+          >
+            Bike
+          </button>
         </div>
       </div>
+
+      {routeData && (
+        <div className="route-badge">
+          <span className="route-badge-stat">
+            {(routeData.route.distance_m / 1000).toFixed(1)} km &middot;{' '}
+            {Math.round(routeData.route.duration_s / 60)} min
+          </span>
+          <span className="route-badge-divider" />
+          <span className="route-badge-window">
+            {routeData.date_window.d1} to {routeData.date_window.d2}
+          </span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={`panel-toggle${panelOpen ? ' panel-open' : ''}`}
+        onClick={() => setPanelOpen((v) => !v)}
+        aria-label={panelOpen ? 'Close species panel' : 'Open species panel'}
+      >
+        {panelOpen ? '✕' : '☰'}
+      </button>
+
+      {panelOpen && (
+        <div className="species-panel">
+          <div className="panel-head">
+            <h2>What&rsquo;s out here</h2>
+            <p className="panel-sub">{panelSubtitle}</p>
+            <SearchBar
+              disabled={!routeData || loadingRoute || loadingQuery}
+              onSearch={handleSearch}
+              onClear={handleClearSearch}
+              active={activeQuery !== null}
+            />
+          </div>
+
+          <div className="panel-body">
+            {error && <p className="error-banner">{error}</p>}
+            {!start && !end && (
+              <>
+                <SpeciesPrompt text="Pick a start point on the map." />
+                <HotTrails onSelect={handleSelectTrail} />
+              </>
+            )}
+            {start && !end && <SpeciesPrompt text="Now pick an end point." />}
+            {loadingQuery && (
+              <p className="species-list-status search-loading">
+                <LoadingDots label="Searching" />
+              </p>
+            )}
+            {!loadingQuery && activeQuery && (
+              <p className="active-query">
+                Showing results for "{activeQuery}"
+                {queryLoadSeconds !== null && ` (answered in ${queryLoadSeconds.toFixed(1)}s)`}
+              </p>
+            )}
+            {routeData && !activeQuery && routeLoadSeconds !== null && (
+              <p className="species-load-stat">Species loaded in {routeLoadSeconds.toFixed(1)}s</p>
+            )}
+            {routeData && !activeQuery && <PreviouslySeen species={routeData.previously_seen} />}
+            {start && end && <SpeciesList species={displayedSpecies} loading={loadingRoute} />}
+          </div>
+        </div>
+      )}
+
+      {start && end && (
+        <div className="timeline-bar">
+          <TimelinePicker
+            key={start ? `${start.lat},${start.lng}` : 'initial'}
+            onChange={setDateWindow}
+          />
+          <button type="button" className="reset-fab" onClick={handleReset} title="Start over">
+            &#8635;
+          </button>
+        </div>
+      )}
     </div>
   )
 }
