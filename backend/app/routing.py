@@ -1,8 +1,7 @@
 import json
 import re
 
-import httpx
-
+from app import http_client
 from app.config import settings
 
 ORS_BASE = "https://api.openrouteservice.org/v2/directions"
@@ -56,8 +55,7 @@ async def get_route(
     body = {"coordinates": [[start[1], start[0]], [end[1], end[0]]]}
     headers = {"Authorization": settings.ors_api_key}
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        resp = await client.post(url, json=body, headers=headers)
+    resp = await http_client.client.post(url, json=body, headers=headers)
 
     if resp.status_code != 200:
         raise RouteError(_friendly_routing_error(resp.text))

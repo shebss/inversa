@@ -1,19 +1,21 @@
-"""City-scale sighting store - proof of concept, Montreal only, GBIF only.
+"""City-scale sighting store - proof of concept, Montreal only, GBIF + iNaturalist.
 
 Unlike db.py's route_window_cache (a computed-response blob keyed by exact route hash),
 this stores individual raw sightings keyed by (source, source_id), queryable by a
-coordinate bounding box and date. That's what lets ANY route drawn inside a covered city
-be answered from the DB - not just an exact match on one of the 5 pinned hot trails.
+coordinate bounding box, source, and date. That's what lets ANY route drawn inside a
+covered city be answered from the DB - not just an exact match on one of the 5 pinned
+hot trails.
 
 Deliberately scoped down as a proof of concept, not a general solution:
-  - One city (Montreal), one source (GBIF) - GBIF's /occurrence/search pagination and
-    hasCoordinate/eventDate filters make it the most backfill-friendly of the three
-    sources; iNaturalist and eBird have tighter per-request limits that would need a
-    different ingestion approach.
+  - One city (Montreal). eBird isn't included - its public API only exposes recent (last
+    30 days) sightings, no general historical/regional bulk search, and the live pipeline
+    only ever calls eBird for the current window anyway (never the 6 baseline years), so
+    there's no repeated-history cost to eliminate for it the way there was for GBIF and
+    iNaturalist.
   - No PostGIS - a plain lat/lng bounding-box filter, an approximation (not true
     great-circle distance), acceptable here but the real answer at production scale.
-  - A few thousand records, not an exhaustive historical archive - proves the pattern,
-    doesn't claim completeness.
+  - A few thousand records per source, not an exhaustive historical archive - proves the
+    pattern, doesn't claim completeness.
 """
 
 import math
@@ -52,7 +54,7 @@ async def init_table() -> None:
         )
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_city_obs_lookup "
-            "ON city_observations (city, lat, lng, observed_on)"
+            "ON city_observations (city, source, lat, lng, observed_on)"
         )
 
 
@@ -63,12 +65,26 @@ def city_for_point(lat: float, lng: float) -> str | None:
     return None
 
 
-async def has_city_data(city: str) -> bool:
+async def clear_city(city: str, source: str) -> int:
+    """Deletes existing rows before a re-backfill, so a corrected fetch (e.g. one that now
+    spans the right years) doesn't just accumulate alongside a previous, wrongly-scoped run."""
+    if db._pool is None:
+        return 0
+    async with db._pool.acquire() as conn:
+        result = await conn.execute(
+            "DELETE FROM city_observations WHERE city = $1 AND source = $2", city, source
+        )
+    return int(result.split()[-1])
+
+
+async def has_city_data(city: str, source: str) -> bool:
     if db._pool is None:
         return False
     async with db._pool.acquire() as conn:
         return await conn.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM city_observations WHERE city = $1)", city
+            "SELECT EXISTS(SELECT 1 FROM city_observations WHERE city = $1 AND source = $2)",
+            city,
+            source,
         )
 
 
@@ -119,17 +135,25 @@ def _bbox_around(lat: float, lng: float, radius_km: float) -> tuple[float, float
 
 
 async def query_near(
-    city: str, lat: float, lng: float, radius_km: float, d1: str | None, d2: str | None
+    city: str,
+    source: str,
+    lat: float,
+    lng: float,
+    radius_km: float,
+    d1: str | None,
+    d2: str | None,
 ) -> list[dict]:
     if db._pool is None:
         return []
 
     min_lat, min_lng, max_lat, max_lng = _bbox_around(lat, lng, radius_km)
-    clauses = ["city = $1", "lat BETWEEN $2 AND $3", "lng BETWEEN $4 AND $5"]
-    params: list = [city, min_lat, max_lat, min_lng, max_lng]
+    clauses = ["city = $1", "source = $2", "lat BETWEEN $3 AND $4", "lng BETWEEN $5 AND $6"]
+    params: list = [city, source, min_lat, max_lat, min_lng, max_lng]
 
     if d1 and d2:
-        params.extend([d1, d2])
+        # asyncpg needs actual date objects for a DATE column, not the ISO strings every
+        # other layer of this app uses for dates (bit us the same way in upsert_observations).
+        params.extend([date.fromisoformat(d1), date.fromisoformat(d2)])
         clauses.append(f"observed_on BETWEEN ${len(params) - 1} AND ${len(params)}")
 
     query = f"""

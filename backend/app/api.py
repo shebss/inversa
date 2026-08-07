@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from app import city_store, db
+from app import city_store, db, http_client
 from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.hot_trails import HOT_TRAILS
 from app.config import settings
@@ -125,17 +125,37 @@ async def _get_route_and_samples(req: RouteSpeciesRequest) -> tuple[dict, list]:
     return route, sample_points
 
 
+async def _fetch_or_use_city_store(
+    source: str,
+    live_fetch,
+    client: httpx.AsyncClient,
+    point: tuple[float, float],
+    radius_km: float,
+    d1: str,
+    d2: str,
+) -> list[dict]:
+    """Substitutes a live call with a city_observations query when the point falls inside a
+    backfilled city for this specific source (currently Montreal, GBIF + iNaturalist - see
+    city_store.py). Same record shape either way, so the rest of the pipeline
+    (dedupe/merge/score) doesn't need to know which path served it."""
+    city = city_store.city_for_point(point[0], point[1])
+    if city and await city_store.has_city_data(city, source):
+        return await city_store.query_near(city, source, point[0], point[1], radius_km, d1, d2)
+    return await live_fetch(client, point, radius_km, d1, d2)
+
+
 async def _fetch_gbif_for_point(
     client: httpx.AsyncClient, point: tuple[float, float], radius_km: float, d1: str, d2: str
 ) -> list[dict]:
-    """Substitutes a live GBIF call with a city_observations query when the point falls
-    inside a backfilled city (currently just Montreal - see city_store.py). Same record
-    shape either way, so the rest of the pipeline (dedupe/merge/score) doesn't need to know
-    which path served it."""
-    city = city_store.city_for_point(point[0], point[1])
-    if city and await city_store.has_city_data(city):
-        return await city_store.query_near(city, point[0], point[1], radius_km, d1, d2)
-    return await fetch_gbif(client, point, radius_km, d1, d2)
+    return await _fetch_or_use_city_store("gbif", fetch_gbif, client, point, radius_km, d1, d2)
+
+
+async def _fetch_inaturalist_for_point(
+    client: httpx.AsyncClient, point: tuple[float, float], radius_km: float, d1: str, d2: str
+) -> list[dict]:
+    return await _fetch_or_use_city_store(
+        "inaturalist", fetch_inaturalist, client, point, radius_km, d1, d2
+    )
 
 
 async def _fetch_species_for_window(
@@ -161,15 +181,15 @@ async def _fetch_species_for_window(
             route_species_cache.set(cache_key, db_response)
             return db_response
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        tasks = []
-        for point in sample_points:
-            tasks.append(fetch_inaturalist(client, point, req.radius_km, d1, d2))
-            tasks.append(_fetch_gbif_for_point(client, point, req.radius_km, d1, d2))
-            if is_current_window:
-                tasks.append(fetch_ebird(client, point, req.radius_km))
+    client = http_client.client
+    tasks = []
+    for point in sample_points:
+        tasks.append(_fetch_inaturalist_for_point(client, point, req.radius_km, d1, d2))
+        tasks.append(_fetch_gbif_for_point(client, point, req.radius_km, d1, d2))
+        if is_current_window:
+            tasks.append(fetch_ebird(client, point, req.radius_km))
 
-        results = await asyncio.gather(*tasks, return_exceptions=True)
+    results = await asyncio.gather(*tasks, return_exceptions=True)
 
     sources_per_point = SOURCE_ORDER if is_current_window else SOURCE_ORDER[:2]
 
@@ -259,32 +279,42 @@ def _apply_true_last_seen(species: list[dict], now_species: list[dict]) -> list[
 async def route_species(request: Request, req: RouteSpeciesRequest):
     d1, d2 = _resolve_date_window(req)
     route, sample_points = await _get_route_and_samples(req)
-    current = await _fetch_species_for_window(req, route, sample_points, d1, d2)
 
     today = date.today()
     now_d1 = (today - timedelta(days=settings.default_recent_window_days)).isoformat()
     now_d2 = today.isoformat()
-
-    if d1 == now_d1 and d2 == now_d2:
-        now_species = current["species"]
-        species = current["species"]
-    else:
-        now_data = await _fetch_species_for_window(req, route, sample_points, now_d1, now_d2)
-        now_species = now_data["species"]
-        species = _apply_true_last_seen(current["species"], now_species)
+    is_browsing_now = d1 == now_d1 and d2 == now_d2
 
     # "Keep an eye out" always compares to the real present, independent of the
-    # timeline window being browsed - fired concurrently across baseline years.
+    # timeline window being browsed.
     baseline_windows = [
         _shift_window_to_year(now_d1, now_d2, year)
         for year in range(settings.earliest_data_year, today.year)
     ]
-    yearly_results = await asyncio.gather(
-        *[
-            _fetch_species_for_window(req, route, sample_points, bd1, bd2)
-            for bd1, bd2 in baseline_windows
-        ]
+
+    # None of these windows need each other's *results* to know what to fetch, only to
+    # combine afterward - fire them all at once instead of waiting on the current window
+    # before even starting the baseline years.
+    fetch_jobs = [_fetch_species_for_window(req, route, sample_points, d1, d2)]
+    if not is_browsing_now:
+        fetch_jobs.append(_fetch_species_for_window(req, route, sample_points, now_d1, now_d2))
+    fetch_jobs.extend(
+        _fetch_species_for_window(req, route, sample_points, bd1, bd2)
+        for bd1, bd2 in baseline_windows
     )
+    results = await asyncio.gather(*fetch_jobs)
+
+    current = results[0]
+    if is_browsing_now:
+        now_species = current["species"]
+        species = current["species"]
+        yearly_results = results[1:]
+    else:
+        now_data = results[1]
+        now_species = now_data["species"]
+        species = _apply_true_last_seen(current["species"], now_species)
+        yearly_results = results[2:]
+
     previously_seen = _compute_previously_seen(now_species, yearly_results)
 
     # New dict, not a mutation of `current` - that object is stored in the cache.

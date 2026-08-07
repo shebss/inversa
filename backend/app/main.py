@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app import db
+from app import db, http_client
 from app.api import router as api_router
 from app.config import settings
 from app.rate_limit import limiter
@@ -14,7 +14,9 @@ from app.rate_limit import limiter
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init_pool()
+    await http_client.init_client()
     yield
+    await http_client.close_client()
     await db.close_pool()
 
 
