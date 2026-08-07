@@ -1,12 +1,5 @@
 import type { Species } from '../api'
 
-export function formatSourceBadge(source: string): string {
-  if (source === 'inaturalist') return 'iNaturalist'
-  if (source === 'gbif') return 'GBIF'
-  if (source === 'ebird') return 'eBird'
-  return source
-}
-
 export default function SpeciesCard({ s }: { s: Species }) {
   return (
     <li className="species-card">
@@ -25,11 +18,6 @@ export default function SpeciesCard({ s }: { s: Species }) {
           {s.years_seen !== undefined && (
             <span>seen in {s.years_seen} of the last {s.years_checked} years</span>
           )}
-          {s.sources.map((source) => (
-            <span key={source} className="species-badge">
-              {formatSourceBadge(source)}
-            </span>
-          ))}
         </div>
       </div>
     </li>

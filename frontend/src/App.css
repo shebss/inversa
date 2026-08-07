@@ -418,13 +418,6 @@
   color: var(--text);
 }
 
-.species-badge {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--code-bg);
-  color: var(--text-h);
-}
-
 @media (max-width: 768px) {
   .app-header {
     padding: 16px 16px 8px;
