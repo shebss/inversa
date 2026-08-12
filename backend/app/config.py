@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     ebird_api_key: str = ""
-    ors_api_key: str = ""
+    google_maps_api_key: str = ""
     anthropic_api_key: str = ""
     inaturalist_user_agent: str = "wildlife-trail-explorer/0.1 (dev)"
 
