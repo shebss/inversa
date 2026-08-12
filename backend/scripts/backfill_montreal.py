@@ -15,8 +15,8 @@ from app.config import settings
 from app.gbif_backfill import backfill_bbox as backfill_gbif_bbox
 from app.inaturalist_backfill import backfill_bbox as backfill_inaturalist_bbox
 
-GBIF_RECORDS_PER_YEAR = 2000
-INATURALIST_RECORDS_PER_YEAR = 1000
+GBIF_RECORDS_PER_MONTH = 200
+INATURALIST_RECORDS_PER_MONTH = 150
 
 
 async def main() -> None:
@@ -38,17 +38,17 @@ async def main() -> None:
         if removed:
             print(f"Cleared {removed} existing {source} rows for montreal.")
 
-    print(f"Fetching GBIF occurrences for Montreal bbox {bbox}, {GBIF_RECORDS_PER_YEAR}/year...")
-    gbif_records = await backfill_gbif_bbox(bbox, years, records_per_year=GBIF_RECORDS_PER_YEAR)
+    print(f"Fetching GBIF occurrences for Montreal bbox {bbox}, {GBIF_RECORDS_PER_MONTH}/month...")
+    gbif_records = await backfill_gbif_bbox(bbox, years, records_per_month=GBIF_RECORDS_PER_MONTH)
     print(f"Fetched {len(gbif_records)} GBIF records, upserting...")
     gbif_inserted = await city_store.upsert_observations("montreal", gbif_records)
 
     print(
         f"Fetching iNaturalist observations for Montreal bbox {bbox}, "
-        f"{INATURALIST_RECORDS_PER_YEAR}/year..."
+        f"{INATURALIST_RECORDS_PER_MONTH}/month..."
     )
     inat_records = await backfill_inaturalist_bbox(
-        bbox, years, records_per_year=INATURALIST_RECORDS_PER_YEAR
+        bbox, years, records_per_month=INATURALIST_RECORDS_PER_MONTH
     )
     print(f"Fetched {len(inat_records)} iNaturalist records, upserting...")
     inat_inserted = await city_store.upsert_observations("montreal", inat_records)

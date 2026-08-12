@@ -1,14 +1,22 @@
 """One-time bulk ingestion into city_store's city_species_stats table, iNaturalist side -
-see gbif_backfill.py for the GBIF equivalent (including why this fetches per-year rather
-than one undated bulk grab) and city_store.py for why this exists.
+see gbif_backfill.py for the GBIF equivalent (including why this fetches per-month rather
+than one undated bulk grab per year) and city_store.py for why this exists.
 
 Uses a bounding box (nelat/nelng/swlat/swlng) instead of fetch_inaturalist's point+radius
 search, since we want broad city coverage here rather than one route's radius. Paced with a
 delay between pages - iNaturalist's API guidance asks for roughly 1 request/second, unlike
 GBIF which has no such expectation.
+
+Results are requested newest-first (order_by=observed_on desc) so that, within whatever cap
+is hit first, the freshest data wins - but that's exactly why a year-wide window doesn't
+work: capping at a few hundred/thousand records for a whole year reliably exhausted on
+Nov-Dec of that year and never reached Jan-Oct at all. Windowing per month (like
+gbif_backfill.py) keeps the newest-first ordering meaningful within each month while still
+guaranteeing every month gets its own capped fetch.
 """
 
 import asyncio
+import calendar
 from datetime import date
 
 import httpx
@@ -52,7 +60,7 @@ def _to_record(obs: dict) -> dict | None:
     }
 
 
-async def _fetch_year(
+async def _fetch_window(
     client: httpx.AsyncClient,
     headers: dict,
     bbox: tuple[float, float, float, float],
@@ -104,10 +112,14 @@ async def _fetch_year(
             if record is not None:
                 records.append(record)
 
-        page += 1
-        if page * PAGE_SIZE >= max_records or len(results) < PAGE_SIZE:
+        # A short page means we've hit the end of what iNaturalist has for this window -
+        # stop rather than requesting a page we know will be empty. Otherwise keep paging
+        # (checked by the while condition) until max_records is actually reached, rather
+        # than stopping one page early.
+        if len(results) < PAGE_SIZE:
             break
 
+        page += 1
         await asyncio.sleep(REQUEST_DELAY_SECONDS)
 
     return records[:max_records]
@@ -116,20 +128,29 @@ async def _fetch_year(
 async def backfill_bbox(
     bbox: tuple[float, float, float, float],
     years: list[int],
-    records_per_year: int = 500,
+    records_per_month: int = 150,
 ) -> list[dict]:
-    """Fetches up to records_per_year iNaturalist observations within bbox for each year in
-    years, so the result actually spans the years the app queries."""
+    """Fetches up to records_per_month iNaturalist observations within bbox for each
+    (year, month) pair, so the result actually spans every month of every requested year -
+    see module docstring for why year-wide windowing doesn't achieve that."""
     today = date.today()
     headers = {"User-Agent": settings.inaturalist_user_agent}
     all_records: list[dict] = []
 
     async with httpx.AsyncClient(timeout=30) as client:
         for year in years:
-            d1 = f"{year}-01-01"
-            d2 = f"{year}-12-31" if year < today.year else today.isoformat()
-            year_records = await _fetch_year(client, headers, bbox, d1, d2, records_per_year)
-            all_records.extend(year_records)
-            await asyncio.sleep(REQUEST_DELAY_SECONDS)
+            last_month = today.month if year == today.year else 12
+            for month in range(1, last_month + 1):
+                d1 = date(year, month, 1).isoformat()
+                d2 = (
+                    today
+                    if year == today.year and month == today.month
+                    else date(year, month, calendar.monthrange(year, month)[1])
+                ).isoformat()
+                month_records = await _fetch_window(
+                    client, headers, bbox, d1, d2, records_per_month
+                )
+                all_records.extend(month_records)
+                await asyncio.sleep(REQUEST_DELAY_SECONDS)
 
     return all_records

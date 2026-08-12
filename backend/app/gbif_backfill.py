@@ -7,15 +7,17 @@ Uses GBIF's /occurrence/search with a bounding box (decimalLatitude/decimalLongi
 params) instead of fetch_gbif's point+geoDistance search, since we want broad city coverage
 here rather than one route's radius.
 
-Fetches per-year, not one undated bulk grab - GBIF's search has no reliable sort order, so
-an unbounded query returns an arbitrary slice of matching records that may not span the
-years the app actually queries (this bit the first version: it landed entirely in a few
-months of 2026, leaving every 2020-2025 baseline-year query with zero coverage). Explicitly
-windowing by year, the same way the live pipeline windows by year, guarantees each year is
-represented.
+Fetches per-month, not one undated bulk grab per year - GBIF's search has no reliable sort
+order, so an unbounded query returns an arbitrary slice of matching records that may not span
+the range requested. Windowing by year alone isn't tight enough: a year-wide fetch capped at
+a few thousand records reliably landed entirely in a single month (whichever GBIF's default
+order surfaces first), leaving every other month of that year with zero coverage in
+city_species_stats. Windowing month-by-month guarantees every calendar month gets its own
+capped fetch, so timeline queries for any month of any backfilled year have something to find.
 """
 
 import asyncio
+import calendar
 from datetime import date
 
 import httpx
@@ -46,7 +48,7 @@ def _to_record(occ: dict) -> dict | None:
     }
 
 
-async def _fetch_year(
+async def _fetch_window(
     client: httpx.AsyncClient,
     bbox: tuple[float, float, float, float],
     d1: str,
@@ -102,19 +104,26 @@ async def _fetch_year(
 async def backfill_bbox(
     bbox: tuple[float, float, float, float],
     years: list[int],
-    records_per_year: int = 500,
+    records_per_month: int = 200,
 ) -> list[dict]:
-    """Fetches up to records_per_year GBIF occurrences within bbox for each year in years,
-    so the result actually spans the years the app queries (current + baseline years)
-    instead of an arbitrary undated slice."""
+    """Fetches up to records_per_month GBIF occurrences within bbox for each (year, month)
+    pair, so the result actually spans every month of every requested year instead of
+    whichever single month GBIF's default order happens to return first - see module
+    docstring."""
     today = date.today()
     all_records: list[dict] = []
 
     async with httpx.AsyncClient(timeout=30) as client:
         for year in years:
-            d1 = f"{year}-01-01"
-            d2 = f"{year}-12-31" if year < today.year else today.isoformat()
-            year_records = await _fetch_year(client, bbox, d1, d2, records_per_year)
-            all_records.extend(year_records)
+            last_month = today.month if year == today.year else 12
+            for month in range(1, last_month + 1):
+                d1 = date(year, month, 1).isoformat()
+                d2 = (
+                    today
+                    if year == today.year and month == today.month
+                    else date(year, month, calendar.monthrange(year, month)[1])
+                ).isoformat()
+                month_records = await _fetch_window(client, bbox, d1, d2, records_per_month)
+                all_records.extend(month_records)
 
     return all_records
