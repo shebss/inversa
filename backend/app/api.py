@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from app import city_store, db, http_client
+from app import city_store, db, http_client, species_descriptions
 from app.cache import nl_query_cache, route_cache, route_species_cache
 from app.hot_trails import HOT_TRAILS
 from app.config import settings
@@ -21,7 +21,7 @@ from app.sampling import sample_route
 from app.scoring import score_species
 from app.sources.ebird import fetch_ebird
 from app.sources.gbif import fetch_gbif
-from app.sources.inaturalist import fetch_inaturalist
+from app.sources.inaturalist import fetch_descriptions, fetch_inaturalist
 
 router = APIRouter()
 
@@ -156,6 +156,59 @@ async def _fetch_inaturalist_for_point(
     return await _fetch_or_use_city_store(
         "inaturalist", fetch_inaturalist, client, point, radius_km, d1, d2
     )
+
+
+# Names currently being backfilled in the background - prevents two overlapping requests
+# for the same never-before-seen species from each kicking off their own redundant fetch.
+_pending_description_fetches: set[str] = set()
+
+
+async def _backfill_descriptions(client: httpx.AsyncClient, names: list[str]) -> None:
+    """Fire-and-forget: fetches and permanently caches descriptions for names missing from
+    species_descriptions, without making any request wait on it - see _resolve_descriptions.
+    Best-effort; a name that fails here is simply tried again by whichever request next asks
+    for it, since it never got marked cached."""
+    try:
+        fetched = await fetch_descriptions(client, names)
+        await species_descriptions.set_many(fetched)
+    except Exception:
+        pass
+    finally:
+        _pending_description_fetches.difference_update(names)
+
+
+async def _resolve_descriptions(
+    client: httpx.AsyncClient, species_lists: list[list[dict]]
+) -> dict[str, str | None]:
+    """Returns whatever descriptions are already cached for the species across one or more
+    lists - a fast DB read only, never a network call, so a response is never held up behind
+    an iNaturalist lookup (worst case, with retries/backoff, that can take several seconds).
+
+    Names with no cached description yet are handed to a background task instead of being
+    awaited here; they'll simply have no description in *this* response and be there for
+    the next one, once the backfill lands - see species_descriptions.py and
+    sources/inaturalist.py:fetch_descriptions."""
+    names = {s["scientific_name"] for lst in species_lists for s in lst if s.get("scientific_name")}
+    if not names:
+        return {}
+    names = list(names)
+
+    cached = await species_descriptions.get_many(names)
+    missing = [
+        name for name in names if name not in cached and name not in _pending_description_fetches
+    ]
+    if missing:
+        _pending_description_fetches.update(missing)
+        asyncio.create_task(_backfill_descriptions(client, missing))
+    return cached
+
+
+def _with_descriptions(species: list[dict], descriptions: dict[str, str | None]) -> list[dict]:
+    return [{**s, "description": descriptions.get(s.get("scientific_name"))} for s in species]
+
+
+async def _attach_descriptions(client: httpx.AsyncClient, species: list[dict]) -> list[dict]:
+    return _with_descriptions(species, await _resolve_descriptions(client, [species]))
 
 
 async def _fetch_species_for_window(
@@ -304,6 +357,9 @@ async def route_species(request: Request, req: RouteSpeciesRequest):
     )
     results = await asyncio.gather(*fetch_jobs)
 
+    descriptions = await _resolve_descriptions(http_client.client, [r["species"] for r in results])
+    results = [{**r, "species": _with_descriptions(r["species"], descriptions)} for r in results]
+
     current = results[0]
     if is_browsing_now:
         now_species = current["species"]
@@ -326,6 +382,10 @@ async def route_species(request: Request, req: RouteSpeciesRequest):
 async def query_species(request: Request, req: QuerySpeciesRequest):
     d1, d2 = _resolve_date_window(req)
     route_data = await _fetch_route_species(req, d1, d2)
+    route_data = {
+        **route_data,
+        "species": await _attach_descriptions(http_client.client, route_data["species"]),
+    }
 
     # Objective queries (rarest, most recent, top N, plant/animal filters, ...) are pure
     # sorts over fields we've already computed - answer them directly and skip the LLM call.

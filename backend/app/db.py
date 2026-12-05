@@ -37,11 +37,12 @@ async def init_pool() -> None:
                 """
             )
 
-        # Local import: city_store imports this module for the pool, so importing it back
-        # at module load time here would be circular.
-        from app import city_store
+        # Local import: city_store/species_descriptions import this module for the pool, so
+        # importing them back at module load time here would be circular.
+        from app import city_store, species_descriptions
 
         await city_store.init_table()
+        await species_descriptions.init_table()
     except Exception:
         # Persistence is a perf/durability nice-to-have, not a hard dependency - if the DB
         # is unreachable, fall back to in-memory-only caching rather than failing startup.
