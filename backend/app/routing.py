@@ -9,7 +9,8 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-ORS_BASE = "https://api.openrouteservice.org/v2/directions"
+# api.openrouteservice.org was retired on 2026-11-24 (returns 410 Gone) in favour of api.heigit.org.
+ORS_BASE = "https://api.heigit.org/openrouteservice/v2/directions"
 
 PROFILE_MAP = {
     "walking": "foot-walking",
@@ -29,7 +30,7 @@ class RouteError(Exception):
 
 
 def _friendly_routing_error(status_code: int, body_text: str) -> str:
-    if status_code in (401, 403, 429) or status_code >= 500:
+    if status_code in (401, 403, 410, 429) or status_code >= 500:
         return "The routing service is unavailable right now. Please try again later."
 
     try:
