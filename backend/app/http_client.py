@@ -1,4 +1,4 @@
-"""Shared httpx.AsyncClient for outbound calls to iNaturalist/GBIF/eBird/Stadia Maps - created once
+"""Shared httpx.AsyncClient for outbound calls to iNaturalist/GBIF/eBird/ORS - created once
 at startup and reused for the process's lifetime, instead of a fresh client (and a fresh
 TCP/TLS handshake per host) on every single fetch. See main.py's lifespan for setup/teardown.
 

@@ -1,4 +1,6 @@
+import json
 import logging
+import re
 
 import httpx
 
@@ -7,58 +9,55 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Stadia Maps hosts the open-source Valhalla router (free tier, no credit card).
-ROUTE_API_URL = "https://api.stadiamaps.com/route/v1"
+ORS_BASE = "https://api.openrouteservice.org/v2/directions"
 
-COSTING_MAP = {
-    "walking": "pedestrian",
-    "cycling": "bicycle",
+PROFILE_MAP = {
+    "walking": "foot-walking",
+    "cycling": "cycling-regular",
 }
 
-# Valhalla error codes meaning "the points can't be connected", not a service problem.
-_NO_EDGES_NEAR_POINT = {171}  # "No suitable edges near location"
-_NO_PATH = {442, 443}  # "No path could be found for input"
+# ORS coordinates are 0-indexed [start, end] - matches the order we send.
+_COORDINATE_LABELS = {"0": "start", "1": "end"}
+
+# ORS error codes meaning "the points can't be connected", not a service problem.
+_POINT_NOT_ROUTABLE = 2010  # "Could not find routable point within a radius..."
+_NO_ROUTE_FOUND = 2009  # "Route could not be found"
 
 
 class RouteError(Exception):
     pass
 
 
-def _decode_polyline(encoded: str, precision: int = 6) -> list[tuple[float, float]]:
-    """Decodes an encoded polyline (Valhalla uses 6-digit precision) into (lat, lng) pairs."""
-    factor = 10**precision
-    coordinates = []
-    index = lat = lng = 0
+def _friendly_routing_error(status_code: int, body_text: str) -> str:
+    if status_code in (401, 403, 429) or status_code >= 500:
+        return "The routing service is unavailable right now. Please try again later."
 
-    while index < len(encoded):
-        for is_lat in (True, False):
-            shift = result = 0
-            while True:
-                byte = ord(encoded[index]) - 63
-                index += 1
-                result |= (byte & 0x1F) << shift
-                shift += 5
-                if byte < 0x20:
-                    break
-            delta = ~(result >> 1) if result & 1 else (result >> 1)
-            if is_lat:
-                lat += delta
-            else:
-                lng += delta
-        coordinates.append((lat / factor, lng / factor))
+    try:
+        error = json.loads(body_text).get("error", {})
+    except (json.JSONDecodeError, AttributeError):
+        error = {}
+    if not isinstance(error, dict):
+        error = {}
 
-    return coordinates
+    code = error.get("code")
+    message = error.get("message", "")
 
-
-def _friendly_routing_error(status_code: int, error_code: int | None) -> str:
-    if error_code in _NO_EDGES_NEAR_POINT or error_code in _NO_PATH:
+    if code == _POINT_NOT_ROUTABLE:
+        match = re.search(r"coordinate (\d+)", message)
+        label = _COORDINATE_LABELS.get(match.group(1)) if match else None
+        point_desc = f"your {label} point" if label else "one of your points"
         return (
-            "We couldn't find a walkable or bikeable path between those points. "
+            f"We couldn't find a walkable or bikeable path near {point_desc}. "
             "Try clicking somewhere closer to an actual road, trail, or path "
             "(not water, a building, or open field)."
         )
-    if status_code in (401, 403, 429) or status_code >= 500:
-        return "The routing service is unavailable right now. Please try again later."
+
+    if code == _NO_ROUTE_FOUND:
+        return (
+            "We couldn't find a walkable or bikeable path between those points. "
+            "Please try different locations."
+        )
+
     return "We couldn't calculate a route between those points. Please try different locations."
 
 
@@ -68,51 +67,40 @@ async def get_route(
     mode: str = "walking",
 ) -> dict:
     """start/end are (lat, lng). Returns coordinates as (lat, lng) pairs, distance_m, duration_s."""
-    if not settings.stadia_api_key:
-        raise RouteError("STADIA_API_KEY is not configured (backend/.env)")
+    if not settings.ors_api_key:
+        raise RouteError("ORS_API_KEY is not configured (backend/.env)")
 
-    body = {
-        "locations": [
-            {"lat": start[0], "lon": start[1]},
-            {"lat": end[0], "lon": end[1]},
-        ],
-        "costing": COSTING_MAP.get(mode, "pedestrian"),
-        "units": "kilometers",
-    }
+    profile = PROFILE_MAP.get(mode, "foot-walking")
+    url = f"{ORS_BASE}/{profile}/geojson"
+    body = {"coordinates": [[start[1], start[0]], [end[1], end[0]]]}
+    headers = {"Authorization": settings.ors_api_key}
 
     try:
-        resp = await http_client.client.post(
-            ROUTE_API_URL, json=body, params={"api_key": settings.stadia_api_key}
-        )
+        resp = await http_client.client.post(url, json=body, headers=headers)
     except httpx.TimeoutException:
+        logger.warning("Routing failed: ORS request timed out")
         raise RouteError(
             "The routing service is taking too long to respond. Please try again in a moment."
         )
-    except httpx.HTTPError:
+    except httpx.HTTPError as e:
+        logger.warning("Routing failed: could not reach ORS (%s)", e)
         raise RouteError(
             "We couldn't reach the routing service. Please try again in a moment."
         )
 
     if resp.status_code != 200:
-        try:
-            error_code = resp.json().get("error_code")
-        except ValueError:
-            error_code = None
         logger.warning(
-            "Routing failed: HTTP %s, error_code=%s, body=%s",
-            resp.status_code,
-            error_code,
-            resp.text[:300],
+            "Routing failed: HTTP %s, body=%s", resp.status_code, resp.text[:300]
         )
-        raise RouteError(_friendly_routing_error(resp.status_code, error_code))
+        raise RouteError(_friendly_routing_error(resp.status_code, resp.text))
 
-    trip = resp.json()["trip"]
-    coordinates = []
-    for leg in trip["legs"]:
-        coordinates.extend(_decode_polyline(leg["shape"]))
+    data = resp.json()
+    feature = data["features"][0]
+    coordinates = [(lat, lng) for lng, lat in feature["geometry"]["coordinates"]]
+    summary = feature["properties"]["summary"]
 
     return {
         "coordinates": coordinates,
-        "distance_m": trip["summary"]["length"] * 1000,
-        "duration_s": float(trip["summary"]["time"]),
+        "distance_m": summary["distance"],
+        "duration_s": summary["duration"],
     }
